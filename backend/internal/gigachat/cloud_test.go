@@ -1,6 +1,7 @@
 package gigachat
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -11,7 +12,7 @@ import (
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/llm"
 )
 
-func TestCloudOnlyUsesSelectedFreeTextModel(t *testing.T) {
+func TestCloudOnlyUsesSelectedFreeModel(t *testing.T) {
 	const key = "mock-foundation-token"
 	cloud, err := NewCloud(key)
 	if err != nil {
@@ -33,9 +34,22 @@ func TestCloudOnlyUsesSelectedFreeTextModel(t *testing.T) {
 			w.WriteHeader(400)
 			return
 		}
-		count.Add(1)
-		if body.Model != "GigaChat/GigaChat-4-708B-A41" || string(body.Messages[0].Content) != `"demo"` {
-			t.Error("wrong text payload")
+		if body.Model != "GigaChat/GigaChat-4-708B-A41" {
+			t.Error("unexpected model")
+		}
+		switch count.Add(1) {
+		case 1:
+			if string(body.Messages[0].Content) != `"demo"` {
+				t.Error("wrong text payload")
+			}
+		case 2:
+			var content []cloudContent
+			expected := "data:image/png;base64," + base64.StdEncoding.EncodeToString(sampleFiles()[0].Data)
+			if json.Unmarshal(body.Messages[0].Content, &content) != nil || len(content) != 3 || content[2].Image == nil || content[2].Image.URL != expected {
+				t.Error("wrong image payload")
+			}
+		default:
+			t.Error("unexpected network request")
 		}
 		writeJSON(w, goodCompletion)
 	}))
@@ -45,10 +59,13 @@ func TestCloudOnlyUsesSelectedFreeTextModel(t *testing.T) {
 	if result, err := cloud.CompleteWithFiles(t.Context(), messages, nil); err != nil || result != "Готово" {
 		t.Fatalf("text: %q, %v", result, err)
 	}
-	if _, err := cloud.CompleteWithFiles(t.Context(), messages, sampleFiles()[:1]); !errors.Is(err, llm.ErrUnsupportedEvidence) {
+	if result, err := cloud.CompleteWithFiles(t.Context(), messages, sampleFiles()[:1]); err != nil || result != "Готово" {
+		t.Fatalf("image: %q, %v", result, err)
+	}
+	if _, err := cloud.CompleteWithFiles(t.Context(), messages, sampleFiles()[2:]); !errors.Is(err, llm.ErrUnsupportedEvidence) {
 		t.Fatal(err)
 	}
-	if count.Load() != 1 || cloud.SupportsBinary() {
+	if count.Load() != 2 || cloud.SupportsFile("application/pdf") {
 		t.Fatal("unsupported file reached server")
 	}
 }

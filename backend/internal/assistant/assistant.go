@@ -70,11 +70,20 @@ type brief struct {
 	Question    string                       `json:"question,omitempty"`
 }
 
-const binaryNotice = "PNG, JPEG и PDF оставлены для ручной проверки. GigaChat получил только текст задания и описания вложений."
+const binaryNotice = "PDF оставлен для ручной проверки. GigaChat получил его описание, если оно было указано."
 
-func textOnly(model Model) bool {
-	caps, ok := model.(interface{ SupportsBinary() bool })
-	return ok && !caps.SupportsBinary()
+func modelEvidence(model Model, files []llm.File) ([]llm.File, bool) {
+	caps, ok := model.(interface{ SupportsFile(string) bool })
+	if !ok {
+		return files, false
+	}
+	supported := make([]llm.File, 0, len(files))
+	for _, file := range files {
+		if caps.SupportsFile(file.ContentType) {
+			supported = append(supported, file)
+		}
+	}
+	return supported, len(supported) != len(files)
 }
 
 func (e Engine) contextFor(t *mentor.Task, s *mentor.Stage, docID, question string) (brief, error) {
@@ -233,9 +242,9 @@ func (e Engine) Check(ctx context.Context, t *mentor.Task, s *mentor.Stage, file
 		return mentor.Check{}, err
 	}
 	b.Rules = check.Findings
-	if len(files) > 0 && textOnly(e.Model) {
-		files = nil
-		b.Notice = binaryNotice + " Не оценивай содержание или геометрию вложения по его имени."
+	files, omitted := modelEvidence(e.Model, files)
+	if omitted {
+		b.Notice = binaryNotice + " Не оценивай содержание PDF по его имени."
 		check.Notice = binaryNotice
 	}
 	reply, err := e.call(ctx, checkPrompt, b, nil, files)
@@ -288,9 +297,9 @@ func (e Engine) Chat(ctx context.Context, t *mentor.Task, s *mentor.Stage, quest
 		turn.Answer = referenceAnswer(b)
 		return turn, nil
 	}
-	if len(files) > 0 && textOnly(e.Model) {
-		files = nil
-		b.Notice = binaryNotice + " Не утверждай, что видел вложение."
+	files, omitted := modelEvidence(e.Model, files)
+	if omitted {
+		b.Notice = binaryNotice + " Не утверждай, что видел PDF."
 	}
 	turn.Answer, err = e.call(ctx, chatPrompt, b, history, files)
 	if err == nil && b.Notice != "" {

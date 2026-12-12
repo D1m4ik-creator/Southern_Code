@@ -8,8 +8,40 @@ import (
 	"time"
 
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/gigachat"
+	"github.com/D1m4ik-creator/Southern_Code/backend/internal/llm"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/mentor"
 )
+
+type imageModel struct {
+	stub
+	got []llm.File
+}
+
+func (*imageModel) SupportsFile(kind string) bool { return kind == "image/png" }
+
+func (m *imageModel) CompleteWithFiles(ctx context.Context, messages []llm.Message, files []llm.File) (string, error) {
+	m.got = files
+	return m.stub.CompleteWithFiles(ctx, messages, files)
+}
+
+func TestReviewKeepsImageAndDisclosesSkippedPDF(t *testing.T) {
+	model := &imageModel{stub: stub{reply: `{"summary":"Передано наставнику","findings":[]}`}}
+	task, err := mentor.NewTask("Тема", "Сверьте схему", mentor.Builtins()[0],
+		mentor.User{Role: mentor.Mentor}, mentor.User{Role: mentor.Trainee}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := task.Current()
+	s.Draft = &mentor.Work{Fields: map[string]string{"material": "Ст3"}}
+	result, err := (Engine{Model: model}).Check(t.Context(), task, s, []llm.File{
+		{Name: "scheme.png", ContentType: "image/png"},
+		{Name: "drawing.pdf", ContentType: "application/pdf"},
+	})
+	if err != nil || len(model.got) != 1 || model.got[0].Name != "scheme.png" ||
+		!strings.Contains(result.Notice, "PDF") || !strings.Contains(model.messages[1].Content, "PDF") {
+		t.Fatalf("image context or PDF notice lost: %+v, %v", result, err)
+	}
+}
 
 type stub struct {
 	reply    string
