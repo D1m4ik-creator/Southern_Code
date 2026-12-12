@@ -20,7 +20,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/D1m4ik-creator/Southern_Code/backend/internal/gigachat"
+	"github.com/D1m4ik-creator/Southern_Code/backend/internal/llm"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/mentor"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/workflow"
 )
@@ -211,11 +211,11 @@ func (srv *server) download(w http.ResponseWriter, r *http.Request, u mentor.Use
 
 // Scope binary context to the requested document or the selected revision and its brief.
 // Text-only excerpts are already part of the structured context.
-func (srv *server) evidence(ctx context.Context, t *mentor.Task, ids []string, includeBrief bool) ([]gigachat.File, error) {
+func (srv *server) evidence(ctx context.Context, t *mentor.Task, ids []string, includeBrief bool) ([]llm.File, error) {
 	if srv.Assistant.Model == nil {
 		return nil, nil
 	}
-	var files []gigachat.File
+	var files []llm.File
 	total := 0
 	for _, d := range t.Documents {
 		if !slices.Contains(ids, d.ID) && !(includeBrief && d.StageID == "") {
@@ -232,7 +232,7 @@ func (srv *server) evidence(ctx context.Context, t *mentor.Task, ids []string, i
 		if err != nil {
 			return nil, err
 		}
-		files = append(files, gigachat.File{Name: d.Name, ContentType: d.ContentType, Data: data})
+		files = append(files, llm.File{Name: d.Name, ContentType: d.ContentType, Data: data})
 	}
 	return files, nil
 }

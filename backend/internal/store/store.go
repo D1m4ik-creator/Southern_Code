@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/mentor"
+	"github.com/D1m4ik-creator/Southern_Code/backend/internal/workflow"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,10 +20,10 @@ import (
 //go:embed schema.sql
 var schema string
 
-var ErrLogin = errors.New("неверный логин или пароль")
-var ErrLoginTaken = errors.New("логин уже используется")
-
-type Store struct{ db *pgxpool.Pool }
+type Store struct {
+	db              *pgxpool.Pool
+	missingUserHash []byte
+}
 
 func Open(ctx context.Context, url string) (*Store, error) {
 	db, err := pgxpool.New(ctx, url)
@@ -33,7 +34,12 @@ func Open(ctx context.Context, url string) (*Store, error) {
 		db.Close()
 		return nil, errors.New("не удалось подключиться к PostgreSQL")
 	}
-	return &Store{db: db}, nil
+	missingUserHash, err := bcrypt.GenerateFromPassword([]byte(mentor.ID()), bcrypt.DefaultCost)
+	if err != nil {
+		db.Close()
+		return nil, errors.New("не удалось инициализировать проверку паролей")
+	}
+	return &Store{db: db, missingUserHash: missingUserHash}, nil
 }
 
 func (s *Store) Close()                         { s.db.Close() }
@@ -86,31 +92,28 @@ func (s *Store) Init(ctx context.Context, mentorPassword, traineePassword string
 	return tx.Commit(ctx)
 }
 
-type Session struct {
-	User      mentor.User `json:"user"`
-	Token     string      `json:"token"`
-	ExpiresAt time.Time   `json:"expires_at"`
-}
-
-func (s *Store) Login(ctx context.Context, login, password string) (Session, error) {
+func (s *Store) Login(ctx context.Context, login, password string) (workflow.Session, error) {
+	if len(password) > 72 {
+		return workflow.Session{}, workflow.ErrLogin
+	}
 	var u mentor.User
 	var hash []byte
 	err := s.db.QueryRow(ctx, "SELECT login, display_name, role, password_hash FROM users WHERE login=$1", login).Scan(&u.Login, &u.Name, &u.Role, &hash)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Session{}, ErrLogin
+	missing := errors.Is(err, pgx.ErrNoRows)
+	if missing {
+		hash = s.missingUserHash
+	} else if err != nil {
+		return workflow.Session{}, err
 	}
-	if err != nil {
-		return Session{}, err
-	}
-	if len(password) > 72 || bcrypt.CompareHashAndPassword(hash, []byte(password)) != nil {
-		return Session{}, ErrLogin
+	if bcrypt.CompareHashAndPassword(hash, []byte(password)) != nil || missing {
+		return workflow.Session{}, workflow.ErrLogin
 	}
 	token := mentor.ID() + mentor.ID()
 	sum := sha256.Sum256([]byte(token))
 	expires := time.Now().UTC().Add(12 * time.Hour)
 	_, err = s.db.Exec(ctx, `WITH expired AS (DELETE FROM sessions WHERE expires_at<=now())
         INSERT INTO sessions(token_hash,login,expires_at) VALUES($1,$2,$3)`, sum[:], login, expires)
-	return Session{User: u, Token: token, ExpiresAt: expires}, err
+	return workflow.Session{User: u, Token: token, ExpiresAt: expires}, err
 }
 
 func (s *Store) SessionUser(ctx context.Context, token string) (mentor.User, error) {
@@ -119,7 +122,7 @@ func (s *Store) SessionUser(ctx context.Context, token string) (mentor.User, err
 	err := s.db.QueryRow(ctx, `SELECT u.login,u.display_name,u.role FROM sessions s JOIN users u ON u.login=s.login
         WHERE s.token_hash=$1 AND s.expires_at>now()`, sum[:]).Scan(&u.Login, &u.Name, &u.Role)
 	if errors.Is(err, pgx.ErrNoRows) {
-		err = ErrLogin
+		err = workflow.ErrLogin
 	}
 	return u, err
 }
@@ -139,7 +142,7 @@ func (s *Store) CreateTrainee(ctx context.Context, supervisor string, u mentor.U
 		u.Login, u.Name, supervisor, hash)
 	var pe *pgconn.PgError
 	if errors.As(err, &pe) && pe.Code == "23505" {
-		return ErrLoginTaken
+		return workflow.ErrLoginTaken
 	}
 	return err
 }

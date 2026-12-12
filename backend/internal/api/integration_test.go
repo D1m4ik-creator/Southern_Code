@@ -23,6 +23,7 @@ import (
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/gigachat"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/mentor"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/store"
+	"github.com/D1m4ik-creator/Southern_Code/backend/internal/workflow"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -118,7 +119,7 @@ func (w *webTest) request(method, path, token string, body any, status int, out 
 
 func (w *webTest) login(login string) string {
 	w.Helper()
-	var result store.Session
+	var result workflow.Session
 	w.request("POST", apiPrefix+"/auth/login", "", map[string]string{"login": login, "password": "testing-" + login}, 200, &result)
 	if len(result.Token) != 64 || result.User.Login != login {
 		w.Fatal("invalid session")
@@ -194,7 +195,11 @@ func TestPlatformIntegration(t *testing.T) {
 	if cors.Code != 204 || cors.Header().Get("Access-Control-Allow-Origin") != "http://localhost:5173" {
 		t.Fatal("configured frontend origin cannot reach API")
 	}
-	w.request("POST", apiPrefix+"/auth/login", "", map[string]string{"login": "mentor", "password": "wrong"}, 401, nil)
+	wrongPassword := w.request("POST", apiPrefix+"/auth/login", "", map[string]string{"login": "mentor", "password": "wrong"}, 401, nil)
+	unknownLogin := w.request("POST", apiPrefix+"/auth/login", "", map[string]string{"login": "unknown", "password": "wrong"}, 401, nil)
+	if !bytes.Equal(wrongPassword, unknownLogin) {
+		t.Fatal("login response leaks account existence")
+	}
 	w.request("POST", apiPrefix+"/tasks", traineeToken, nil, 403, nil)
 	w.request("POST", apiPrefix+"/trainees", mentorToken, map[string]string{"login": "other", "name": "Второй", "password": "testing-other"}, 201, nil)
 	other := w.login("other")
@@ -203,7 +208,7 @@ func TestPlatformIntegration(t *testing.T) {
 	w.request("GET", path, other, nil, 404, nil)
 	w.request("POST", apiPrefix+"/messages/trainee", other, map[string]string{"text": "x"}, 404, nil)
 	w.request("POST", apiPrefix+"/messages/mentor", traineeToken, map[string]string{"text": "Нужна помощь"}, 201, nil)
-	var messages []store.Message
+	var messages []workflow.Message
 	w.request("GET", apiPrefix+"/messages/trainee", mentorToken, nil, 200, &messages)
 	if len(messages) != 1 || messages[0].Text != "Нужна помощь" {
 		t.Fatal("direct message missing")

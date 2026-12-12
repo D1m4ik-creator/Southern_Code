@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/D1m4ik-creator/Southern_Code/backend/internal/catalog"
+	"github.com/D1m4ik-creator/Southern_Code/backend/internal/knowledge"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/llm"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/mentor"
 )
@@ -19,7 +19,7 @@ import (
 type Model = llm.Model
 type Engine struct {
 	Model   Model
-	Catalog *catalog.Catalog
+	Catalog knowledge.Catalog
 }
 
 var ErrProvider = errors.New("не удалось получить ответ GigaChat, повторите запрос")
