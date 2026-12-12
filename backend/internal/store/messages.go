@@ -2,19 +2,11 @@ package store
 
 import (
 	"context"
-	"time"
 
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/mentor"
+	"github.com/D1m4ik-creator/Southern_Code/backend/internal/workflow"
 	"github.com/jackc/pgx/v5"
 )
-
-type Message struct {
-	ID        int64     `json:"id"`
-	From      string    `json:"from"`
-	To        string    `json:"to"`
-	Text      string    `json:"text"`
-	CreatedAt time.Time `json:"created_at"`
-}
 
 func (s *Store) Contacts(ctx context.Context, login string) ([]mentor.User, error) {
 	rows, err := s.db.Query(ctx, `SELECT login,display_name,role FROM users
@@ -38,7 +30,7 @@ func (s *Store) CheckContact(ctx context.Context, login, other string) error {
 	return nil
 }
 
-func (s *Store) Messages(ctx context.Context, login, other string, after int64, limit int) ([]Message, error) {
+func (s *Store) Messages(ctx context.Context, login, other string, after int64, limit int) ([]workflow.Message, error) {
 	if err := s.CheckContact(ctx, login, other); err != nil {
 		return nil, err
 	}
@@ -48,14 +40,14 @@ func (s *Store) Messages(ctx context.Context, login, other string, after int64, 
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Message])
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[workflow.Message])
 }
 
-func (s *Store) Send(ctx context.Context, login, other, text string) (Message, error) {
+func (s *Store) Send(ctx context.Context, login, other, text string) (workflow.Message, error) {
 	if err := s.CheckContact(ctx, login, other); err != nil {
-		return Message{}, err
+		return workflow.Message{}, err
 	}
-	msg := Message{From: login, To: other, Text: text}
+	msg := workflow.Message{From: login, To: other, Text: text}
 	err := s.db.QueryRow(ctx, `INSERT INTO direct_messages(sender,recipient,body) VALUES($1,$2,$3)
         RETURNING id,created_at`, login, other, text).Scan(&msg.ID, &msg.CreatedAt)
 	return msg, err

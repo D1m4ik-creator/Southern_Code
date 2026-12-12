@@ -11,23 +11,12 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/D1m4ik-creator/Southern_Code/backend/internal/knowledge"
 )
 
-type Stats struct {
-	Tools           int    `json:"tools"`
-	EquipmentPages  int    `json:"equipment_pages"`
-	ToolsSource     string `json:"tools_source"`
-	EquipmentSource string `json:"equipment_source"`
-	HandbookPages   int    `json:"handbook_pages"`
-	CapabilityLines int    `json:"capability_lines"`
-}
-
-type Hit struct {
-	Kind     string   `json:"kind"`
-	Text     string   `json:"text"`
-	Source   string   `json:"source"`
-	Quantity *float64 `json:"quantity,omitempty"`
-}
+type Stats = knowledge.Stats
+type Hit = knowledge.Hit
 
 type page struct {
 	number int
