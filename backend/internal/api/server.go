@@ -22,11 +22,12 @@ import (
 )
 
 type Config struct {
-	Store     Repository
-	Assistant assistant.Engine
-	DataDir   string
-	MCPToken  string
-	Origins   []string
+	OpenAPIPath string
+	Store       Repository
+	Assistant   assistant.Engine
+	DataDir     string
+	MCPToken    string
+	Origins     []string
 }
 
 type server struct {
@@ -40,6 +41,9 @@ type endpoint func(http.ResponseWriter, *http.Request, mentor.User) error
 func New(cfg Config) http.Handler {
 	srv := &server{Config: cfg, loginLimit: rate.NewLimiter(3, 20), aiLimit: rate.NewLimiter(2, 12), aiSlots: make(chan struct{}, 2)}
 	mux := http.NewServeMux()
+	if cfg.OpenAPIPath != "" {
+		registerDocs(mux, cfg.OpenAPIPath)
+	}
 	mux.HandleFunc("GET /healthz", srv.health)
 	mux.HandleFunc("POST /api/v1/auth/login", srv.login)
 	if cfg.MCPToken != "" {

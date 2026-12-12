@@ -91,7 +91,11 @@ func run(addr string) error {
 		return err
 	}
 	cancel()
-	handler := api.New(api.Config{Store: db, Assistant: engine, DataDir: dataDir, MCPToken: token, Origins: origins})
+	specPath := os.Getenv("OPENAPI_PATH")
+	if specPath == "" {
+		specPath = "../docs/openapi.yaml"
+	}
+	handler := api.New(api.Config{Store: db, Assistant: engine, DataDir: dataDir, MCPToken: token, Origins: origins, OpenAPIPath: specPath})
 	server := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 120 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32768}
 	listener, err := net.Listen("tcp", addr)
