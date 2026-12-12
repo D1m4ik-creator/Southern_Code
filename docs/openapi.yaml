@@ -1,0 +1,2308 @@
+openapi: 3.1.0
+info:
+  title: Платформа наставничества — REST API
+  version: 1.0.0
+  description: 'Контракт текущего Go backend для разработки фронтенда.
+
+
+    Авторизация: Authorization: Bearer <session.token> из /api/v1/auth/login. Сеанс действует 12 часов. Роли mentor
+    и trainee; принадлежность задания проверяется сервером. Чужие задания и недоступные собеседники возвращают 404.
+
+
+    JSON-запросы: Content-Type: application/json, один объект без неизвестных полей; максимум 256 КиБ (262144 байта).
+    Строковые ограничения указаны в Unicode-символах, если прямо не сказано о байтах; NUL запрещён. Поля с omitempty
+    могут отсутствовать. Пустые результаты списков возвращаются как [].
+
+
+    Изменения карточки требуют текущую version (кроме приватного AI и личного чата). Берите новую карточку из ответа
+    и используйте её version дальше. 409 различается по error.code: version_conflict требует перечитать карточку;
+    invalid_state — перепроверить действие. Автоматически повторять изменение со старой версией нельзя.
+
+
+    Не хардкодьте этапы, поля и количество этапов: форму строят Task.stages и Stage.fields. У пользовательских шаблонов
+    этапы step-1, step-2 и т. д., поля result и questions; инженерные задания имеют другие поля. Источники и критерии
+    сохраняются с заданием.
+
+
+    MCP-коннектор /mcp описан отдельно в [mcp.md](mcp.md); его авторизация отличается от сеансовой авторизации REST.
+
+
+    Все ответы получают Cache-Control: no-store и X-Content-Type-Options: nosniff. Разрешённые Origin задаёт сервер:
+    CORS GET/POST/PUT/OPTIONS, разрешены Authorization/Content-Type, доступен Content-Disposition. Preflight разрешённого
+    Origin возвращает 204. Неизвестный маршрут и неверный HTTP-метод могут возвращать стандартный text/plain ответ
+    net/http (404/405), а не JSON Error.'
+servers:
+- url: /
+  description: Текущий origin API.
+- url: http://localhost:{port}
+  description: Локальный backend на выбранном порту.
+  variables:
+    port:
+      default: '18080'
+      description: Порт сервера; задайте фактическое значение.
+security:
+- sessionBearer: []
+paths:
+  /healthz:
+    get:
+      operationId: health
+      summary: Проверить БД и режим помощника
+      tags:
+      - Сервис
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      security: []
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Войти по логину и паролю
+      tags:
+      - Сеанс
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      security: []
+  /api/v1/me:
+    get:
+      operationId: me
+      summary: Получить текущего пользователя
+      tags:
+      - Сеанс
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Завершить текущий сеанс
+      tags:
+      - Сеанс
+      responses:
+        '204':
+          description: Операция выполнена; тело отсутствует.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/trainees:
+    get:
+      operationId: listTrainees
+      summary: Получить своих стажёров
+      tags:
+      - Наставник
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Users'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/Internal'
+      description: Только mentor; сортировка по имени и логину.
+    post:
+      operationId: createTrainee
+      summary: Создать стажёра и назначить себе
+      tags:
+      - Наставник
+      responses:
+        '201':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TraineeInput'
+      description: Только mentor. Роль создаваемого пользователя всегда trainee; пароль в ответе отсутствует.
+  /api/v1/templates:
+    get:
+      operationId: listTemplates
+      summary: Получить встроенные и собственные шаблоны
+      tags:
+      - Наставник
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Templates'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/Internal'
+      description: Только mentor. Сначала встроенные, затем собственные в порядке создания от новых к старым.
+    post:
+      operationId: createTemplate
+      summary: Создать шаблон из этапов и критериев
+      tags:
+      - Наставник
+      responses:
+        '201':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateInput'
+            example:
+              name: Схема обработки обращения
+              department: Обучение сотрудников
+              steps:
+              - title: Схема процесса
+                instructions: Приложите схему и опишите переходы.
+                criteria:
+                - Есть возврат на доработку
+                require_file: true
+      description: Только mentor. Сервер назначает ID. При создании задания этапы получают ID step-1, step-2 и т.
+        д.; поля result и questions. Фронт строит форму по Task.stages[].fields.
+  /api/v1/library:
+    get:
+      operationId: library
+      summary: Получить библиотеку, детали и доступность справочников
+      tags:
+      - Источники
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Library'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/library/{name}:
+    get:
+      operationId: downloadLibraryFile
+      summary: Скачать доступный исходный ресурс
+      tags:
+      - Источники
+      responses:
+        '200':
+          $ref: '#/components/responses/BinaryFile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '206':
+          $ref: '#/components/responses/PartialBinaryFile'
+        '416':
+          description: Диапазон недоступен; text/plain от net/http, не JSON Error.
+          content:
+            text/plain:
+              schema:
+                type: string
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Одно из library.files, например equipment.pdf. Список зависит от локальных файлов сервера.
+  /api/v1/catalog/{kind}:
+    get:
+      operationId: searchCatalog
+      summary: Найти инструмент или фрагмент справочника
+      tags:
+      - Источники
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogHits'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      description: Порядок исходных документов. При отсутствии совпадений []. Локальный поиск без сети. Проверяйте
+        source и маркеры ДЕМО.
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/CatalogKind'
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 140
+        description: До 32 слов. Совпадают все слова без учёта регистра; поддерживается смешанная кириллица/латиница
+          в обозначениях.
+        example: SOLEX NL635ZF
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          default: 10
+          minimum: 1
+          maximum: 50
+  /api/v1/tasks:
+    get:
+      operationId: listTasks
+      summary: Получить сводки своих заданий
+      tags:
+      - Задания
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tasks'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      description: Задания, где пользователь назначен наставником или стажёром. Сортировка updated_at DESC, затем
+        id. Пагинации нет.
+      parameters:
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/TaskStatus'
+        description: Пустое/отсутствующее значение — все статусы.
+      - name: trainee
+        in: query
+        schema:
+          type: string
+        description: Точный логин стажёра; пустое значение — все.
+    post:
+      operationId: createTask
+      summary: Назначить задание стажёру
+      tags:
+      - Задания
+      responses:
+        '201':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+              examples:
+                diagram:
+                  $ref: '#/components/examples/NewDiagramTask'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskInput'
+            example:
+              title: Разработать схему процесса
+              description: Укажите ответственных и возврат на доработку.
+              trainee: trainee
+              template_id: diagram
+      description: Только mentor. Стажёр закреплён за наставником, шаблон — встроенный или его собственный. version=1;
+        первый этап working, остальные locked. Инструкция и критерии копируются в задание.
+  /api/v1/dashboard:
+    get:
+      operationId: dashboard
+      summary: Получить сводку и счётчики
+      tags:
+      - Задания
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/tasks/{task}:
+    get:
+      operationId: getTask
+      summary: Получить полную карточку задания
+      tags:
+      - Задания
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+  /api/v1/tasks/{task}/export:
+    get:
+      operationId: exportTask
+      summary: Выгрузить пакет проверки в Markdown
+      tags:
+      - Задания
+      responses:
+        '200':
+          description: Самодостаточный Markdown-пакет.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              example: attachment; filename="task-0123456789abcdef0123456789abcdef.md"
+          content:
+            text/markdown:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+      description: Источники, документы, версии работ, предварительные замечания, решения и комментарии. Приватный
+        чат AI и feedback_draft в экспорт не включаются.
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+  /api/v1/tasks/{task}/variant:
+    put:
+      operationId: confirmVariant
+      summary: Подтвердить исполнение Вала 2
+      tags:
+      - Задания
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VariantInput'
+            example:
+              version: 1
+              variant: Вал 2-01
+              basis: Исполнение подтверждено наставником по таблице чертежа.
+      description: Только mentor для shaft-2. Доступно на первом этапе в working, changes_requested или in_review.
+        Сбрасывает проверку черновика. Для принятия присланная работа должна указывать подтверждённое исполнение.
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+  /api/v1/tasks/{task}/files:
+    post:
+      operationId: uploadTaskFile
+      summary: Загрузить один документ в задание
+      tags:
+      - Файлы
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      description: 'Ответ 200 — обновлённая карточка, не Document. Найдите новый ID в documents и сохраните version.
+        До 48 документов. Нужен текущий редактируемый этап; завершённые задания файлы не принимают. Общие материалы
+        наставника фиксируются после первой отправки первого этапа. Допустимо до 4 общих изображений или PDF суммарно до 12 МиБ.
+        Их загрузка сбрасывает проверку. Загрузка стажёра
+        сама не включает файл в draft.attachments: после загрузки выполните PUT draft. Multipart целиком до 8 МиБ
+        + 128 КиБ служебных данных.'
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - file
+              - version
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Ровно один непустой TXT/MD (UTF-8, до 3000 символов), PDF, PNG или JPEG. Размер до 8 МиБ (8388608 байт). Имя
+                    до 220 байт, без разделителей пути. PDF должен содержать конечный %%EOF; изображение до 50 млн
+                    пикселей.
+                version:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  description: Текущая Task.version; в multipart текстовое поле.
+                stage_id:
+                  type: string
+                  description: Стажёр передаёт ID текущего редактируемого этапа. Наставник опускает поле либо передаёт
+                    пустую строку для общих материалов.
+                excerpt:
+                  type: string
+                  maxLength: 3000
+                  description: Необязательное описание PDF или изображения. Для TXT и MD сервер использует текст файла.
+  /api/v1/tasks/{task}/files/{file}:
+    get:
+      operationId: downloadTaskFile
+      summary: Скачать вложение задания
+      tags:
+      - Файлы
+      responses:
+        '200':
+          $ref: '#/components/responses/BinaryFile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '206':
+          $ref: '#/components/responses/PartialBinaryFile'
+        '416':
+          description: Диапазон недоступен; text/plain от net/http, не JSON Error.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '304':
+          description: 'Файл не изменился: ответ на условный GET с If-Modified-Since; тело отсутствует.'
+        '412':
+          description: HTTP-предусловие не выполнено (If-Unmodified-Since/If-Match); стандартный ответ net/http,
+            тело не гарантировано JSON.
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+      - $ref: '#/components/parameters/FileID'
+  /api/v1/tasks/{task}/stages/{stage}/draft:
+    put:
+      operationId: saveDraft
+      summary: Сохранить результат этапа
+      tags:
+      - Этапы
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftInput'
+            example:
+              version: 2
+              fields:
+                result: В схеме есть начало, ответственные и возврат.
+                questions: Кто подтверждает результат?
+              attachments:
+              - 0123456789abcdef0123456789abcdef
+      description: Только trainee, этап working или changes_requested. Пример для diagram/пользовательского шаблона.
+        Инженерные поля другие — берите фактическую схему из карточки.
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+      - $ref: '#/components/parameters/StageID'
+  /api/v1/tasks/{task}/stages/{stage}/check:
+    post:
+      operationId: checkDraft
+      summary: Выполнить предварительную проверку черновика
+      tags:
+      - Этапы
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '502':
+          $ref: '#/components/responses/AIUnavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevisionInput'
+            example:
+              version: 3
+      description: Только trainee; нужен редактируемый этап и сохранённый непустой результат или вложение. Если
+        require_file=true, нужен attachment. Результат в stages[].check. GigaChat получает общие материалы и выбранные
+        вложения; до 8 нетекстовых файлов суммарно до 24 МиБ. Ошибка AI не сохраняет замену в режиме rules.
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+      - $ref: '#/components/parameters/StageID'
+  /api/v1/tasks/{task}/stages/{stage}/submit:
+    post:
+      operationId: submitStage
+      summary: Отправить проверенный результат наставнику
+      tags:
+      - Этапы
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevisionInput'
+            example:
+              version: 4
+      description: Только trainee. Нужны редактируемый этап, draft и check. После подключения GigaChat старую rules-проверку
+        повторяют. Создаёт снимок work/check в submissions, очищает draft/check/help и переводит этап в in_review.
+        Замечания не препятствуют отправке; решение принимает наставник.
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+      - $ref: '#/components/parameters/StageID'
+  /api/v1/tasks/{task}/stages/{stage}/review:
+    post:
+      operationId: reviewStage
+      summary: Принять этап или вернуть на доработку
+      tags:
+      - Этапы
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewInput'
+            examples:
+              changes:
+                summary: Смешанная оценка двух замечаний. Подставьте фактические ID.
+                value:
+                  version: 5
+                  decision: changes_requested
+                  comment: Подпишите условие возврата на доработку.
+                  findings:
+                    rule-1: confirm
+                    ai-1: dismiss
+                  minutes: 7
+              noFindings:
+                $ref: '#/components/examples/EmptyFindingsReview'
+        description: 'ID в примере условные. Подставьте ровно все ID из stages[].submissions[-1].check.findings;
+          для пустого списка передайте findings: {}.'
+      description: Только mentor. Строгая карта решений по всем замечаниям последней отправки обязательна; decision
+        только accepted или changes_requested. Подробные ограничения — в ReviewInput.
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+      - $ref: '#/components/parameters/StageID'
+  /api/v1/tasks/{task}/stages/{stage}/help:
+    put:
+      operationId: setHelp
+      summary: Указать затруднение или снять запрос помощи
+      tags:
+      - Этапы
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpInput'
+            example:
+              version: 6
+              text: Нужна помощь с условием перехода.
+      description: Только trainee, working или changes_requested. text="" снимает запрос.
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+      - $ref: '#/components/parameters/StageID'
+  /api/v1/tasks/{task}/stages/{stage}/comments:
+    post:
+      operationId: addStageComment
+      summary: Добавить общий комментарий этапа
+      tags:
+      - Этапы
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentInput'
+            example:
+              version: 7
+              text: Уточните условие возврата.
+      description: Обе роли; кроме locked. Комментарий виден обоим и входит в AI-контекст. Комментарий наставника
+        на редактируемом этапе сбрасывает check.
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+      - $ref: '#/components/parameters/StageID'
+  /api/v1/tasks/{task}/stages/{stage}/chat:
+    get:
+      operationId: listPrivateAITurns
+      summary: Получить свою историю AI по этапу
+      tags:
+      - AI
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Turns'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      description: История строго для текущего пользователя + задачи + этапа. Чужая история не выдаётся даже наставнику.
+        id DESC, от новых к старым. Для следующей страницы before=min(id), до 100 обменов. Чтение возможно и у locked-этапа.
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+      - $ref: '#/components/parameters/StageID'
+      - $ref: '#/components/parameters/Before'
+      - $ref: '#/components/parameters/HistoryLimit'
+    post:
+      operationId: askPrivateAI
+      summary: Задать приватный вопрос AI
+      tags:
+      - AI
+      responses:
+        '201':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Turn'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '502':
+          $ref: '#/components/responses/AIUnavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatInput'
+            example:
+              question: Как показать возврат на доработку?
+              document_id: step-1
+      description: 'Обе роли, кроме locked. Без version в запросе: сервер фиксирует task_version и возвращает 409,
+        если карточка изменилась во время AI-вызова. Создание Turn не увеличивает Task.version. Контекст: инструкция,
+        текущая работа, принятые предыдущие этапы, опубликованная обратная связь, последние общие комментарии, источники
+        и выбранный документ; до 4 своих предыдущих обменов. Приватные черновики наставника и чужие AI-диалоги не
+        попадают в prompt. Бинарное выбранное вложение передаётся GigaChat; rules выдаёт явно обозначенную локальную
+        справку. Явный поиск в вопросе: tools:, equipment:, handbook:, capabilities:.'
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+      - $ref: '#/components/parameters/StageID'
+  /api/v1/contacts:
+    get:
+      operationId: listContacts
+      summary: Получить доступных собеседников
+      tags:
+      - Сообщения
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Users'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+      description: Наставнику — его стажёры; стажёру — его наставник. Сортировка по имени и логину. Между стажёрами
+        личный чат недоступен.
+  /api/v1/messages/{login}:
+    get:
+      operationId: listDirectMessages
+      summary: Получить личные сообщения с собеседником
+      tags:
+      - Сообщения
+      responses:
+        '200':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Messages'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      description: Оба направления пары наставник–его стажёр, без привязки к задаче. id ASC. Для новых сообщений
+        after=max(id) последнего ответа; при отсутствии []. Для первой загрузки не передавайте after. Это переписка
+        людей, не AI; в AI-контекст не включается.
+      parameters:
+      - $ref: '#/components/parameters/ContactLogin'
+      - $ref: '#/components/parameters/After'
+      - $ref: '#/components/parameters/MessageLimit'
+    post:
+      operationId: sendDirectMessage
+      summary: Отправить личное сообщение собеседнику
+      tags:
+      - Сообщения
+      responses:
+        '201':
+          description: Успешный ответ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageInput'
+            example:
+              text: Посмотрите, пожалуйста, схему перед отправкой.
+      description: Только собеседнику из /contacts. Не меняет Task.version. Возвращает ID, отправителя, получателя
+        и время.
+      parameters:
+      - $ref: '#/components/parameters/ContactLogin'
+components:
+  securitySchemes:
+    sessionBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque 64 lowercase hex characters
+      description: Session.token из login; не ключ GigaChat и не MCP-токен.
+  parameters:
+    TaskID:
+      name: task
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Task.id.
+    StageID:
+      name: stage
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Task.stages[].id; в том числе step-1 и другие пользовательские этапы.
+    FileID:
+      name: file
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Task.documents[].id.
+    ContactLogin:
+      name: login
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[a-z][a-z0-9._-]{2,39}$
+      description: User.login из /contacts.
+    HistoryLimit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        default: 30
+        minimum: 1
+        maximum: 100
+    MessageLimit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        default: 50
+        minimum: 1
+        maximum: 100
+    Before:
+      name: before
+      in: query
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      description: Эксклюзивный верхний ID. Не передавайте для первой страницы; явный 0 запрещён.
+    After:
+      name: after
+      in: query
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      description: Эксклюзивный нижний ID. Не передавайте для начала истории; явный 0 запрещён.
+  responses:
+    BadRequest:
+      description: 'bad_request: нужен application/json с одним объектом без неизвестных полей.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: 'unauthorized: неверные учётные данные, токен отсутствует, недействителен или истёк.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: 'forbidden: действие недоступно для роли или назначения файла.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: 'not_found: объект отсутствует или недоступен пользователю.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: 'version_conflict: обновите карточку; invalid_state: действие недоступно; login_taken: логин
+        занят.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooLarge:
+      description: 'too_large: превышен размер JSON либо multipart/файла.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Validation:
+      description: 'validation: проверьте поля и ограничения операции.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RateLimited:
+      description: 'rate_limited: общий серверный лимит входа либо GigaChat; повторите позже.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            example: 2
+          description: Задержка повторного запроса в секундах.
+    Internal:
+      description: 'internal: внутренняя ошибка сервиса.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    AIUnavailable:
+      description: 'ai_unavailable: ошибка провайдера или непроверяемый ответ модели. Запрос не подменяется автономной
+        проверкой.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unavailable:
+      description: 'unavailable: база данных недоступна.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BinaryFile:
+      description: Файл. Имя из Content-Disposition, MIME из Content-Type. Поддерживаются Range-запросы.
+      headers:
+        Content-Disposition:
+          schema:
+            type: string
+          description: attachment; filename=...
+        Accept-Ranges:
+          schema:
+            type: string
+          example: bytes
+      content:
+        '*/*':
+          schema:
+            type: string
+            format: binary
+    PartialBinaryFile:
+      description: Запрошенный диапазон файла.
+      headers:
+        Content-Disposition:
+          schema:
+            type: string
+          description: attachment; filename=...
+        Accept-Ranges:
+          schema:
+            type: string
+          example: bytes
+        Content-Range:
+          schema:
+            type: string
+          example: bytes 0-99/1024
+      content:
+        '*/*':
+          schema:
+            type: string
+            format: binary
+  schemas:
+    Role:
+      type: string
+      enum:
+      - mentor
+      - trainee
+    AssistantMode:
+      type: string
+      enum:
+      - rules
+      - gigachat
+    StageStatus:
+      type: string
+      enum:
+      - locked
+      - working
+      - in_review
+      - changes_requested
+      - accepted
+    TaskStatus:
+      type: string
+      enum:
+      - working
+      - in_review
+      - changes_requested
+      - completed
+    Version:
+      type: integer
+      description: Текущая версия всей карточки задания. После изменения увеличивается на 1. При 409 version_conflict
+        перечитайте карточку.
+      format: int64
+      minimum: 1
+    User:
+      type: object
+      properties:
+        login:
+          type: string
+          pattern: ^[a-z][a-z0-9._-]{2,39}$
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+      required:
+      - login
+      - name
+      - role
+      example:
+        login: trainee
+        name: Начинающий технолог
+        role: trainee
+    Session:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        token:
+          type: string
+          description: Сеансовый Bearer-токен.
+          pattern: ^[0-9a-f]{64}$
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - user
+      - token
+      - expires_at
+      description: Сеанс действует 12 часов. Logout отзывает переданный токен. Пароли в ответ не включаются.
+    LoginInput:
+      type: object
+      properties:
+        login:
+          type: string
+          pattern: ^[a-z][a-z0-9._-]{2,39}$
+        password:
+          type: string
+          description: До 72 байт UTF-8.
+          format: password
+          writeOnly: true
+      required:
+      - login
+      - password
+      additionalProperties: false
+    TraineeInput:
+      type: object
+      properties:
+        login:
+          type: string
+          pattern: ^[a-z][a-z0-9._-]{2,39}$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        password:
+          type: string
+          description: 12–72 байта UTF-8, непустой после удаления пробелов.
+          format: password
+          writeOnly: true
+      required:
+      - login
+      - name
+      - password
+      additionalProperties: false
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+        assistant:
+          $ref: '#/components/schemas/AssistantMode'
+      required:
+      - status
+      - assistant
+      example:
+        status: ok
+        assistant: rules
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum:
+              - unauthorized
+              - forbidden
+              - not_found
+              - version_conflict
+              - login_taken
+              - invalid_state
+              - validation
+              - bad_request
+              - too_large
+              - rate_limited
+              - ai_unavailable
+              - internal
+              - unavailable
+            message:
+              type: string
+          required:
+          - code
+          - message
+      required:
+      - error
+      example:
+        error:
+          code: version_conflict
+          message: версия задания изменилась, обновите карточку
+    Source:
+      type: object
+      properties:
+        id:
+          type: string
+          description: ID источника в контексте задания/проверки/ответа AI.
+        reference:
+          type: string
+          description: Документ, лист, страница, строка или критерий.
+        text:
+          type: string
+          description: Фрагмент источника.
+        file:
+          type: string
+          description: Имя ресурса из library.files; скачать через GET /library/{name}. Отсутствует у источников
+            без файла.
+      required:
+      - id
+      - reference
+      - text
+    Part:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        variants:
+          type: array
+          items:
+            type: string
+        standard:
+          type: string
+        surfaces:
+          type: array
+          items:
+            type: string
+        casting_accuracy:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Source'
+      required:
+      - id
+      - name
+      - sources
+      description: У пользовательского шаблона sources содержит критерии этапов, id/name относятся к шаблону. Вариант
+        Вала 2 в ТЗ не выбран; подтверждает наставник.
+    Field:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Ключ для Work.fields. Используйте ID из ответа сервера.
+        label:
+          type: string
+        source:
+          type: string
+          description: ID из context.sources.
+        optional:
+          type: boolean
+          default: false
+      required:
+      - id
+      - label
+      - source
+    StepSpec:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 140
+        instructions:
+          type: string
+          minLength: 1
+          maxLength: 2500
+        criteria:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 400
+          minItems: 1
+          maxItems: 12
+        require_file:
+          type: boolean
+          default: false
+      required:
+      - title
+      - instructions
+      - criteria
+      additionalProperties: false
+    TemplateInput:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Принимается, но заменяется серверным ID; обычно не передавайте.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 140
+        department:
+          type: string
+          minLength: 1
+          maxLength: 180
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/StepSpec'
+          minItems: 1
+          maxItems: 12
+      required:
+      - name
+      - department
+      - steps
+      additionalProperties: false
+    Template:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        department:
+          type: string
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/StepSpec'
+      required:
+      - id
+      - name
+      - department
+      - steps
+      description: 'Встроенные ID: shaft-1, shaft-2, housing-1, housing-2, diagram. Пользовательские получают ID
+        сервера. Формы задачи берите из Task.stages.'
+    CreateTaskInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 180
+        description:
+          type: string
+          maxLength: 4000
+        trainee:
+          type: string
+          pattern: ^[a-z][a-z0-9._-]{2,39}$
+        template_id:
+          type: string
+          description: ID встроенного либо собственного шаблона.
+          maxLength: 64
+      required:
+      - title
+      - trainee
+      - template_id
+      additionalProperties: false
+    Work:
+      type: object
+      properties:
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 3000
+          description: Карта ID поля → строковое значение. Только ключи из Task.stages[].fields[].id. Пустая карта
+            допустима; проверка требует результат или вложение.
+        attachments:
+          type: array
+          items:
+            type: string
+            description: ID загруженного документа текущего этапа, созданного стажёром.
+          maxItems: 8
+          uniqueItems: true
+      required:
+      - fields
+    RevisionInput:
+      type: object
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - version
+      additionalProperties: false
+    DraftInput:
+      type: object
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 3000
+          description: Карта ID поля → строковое значение. Только ключи из Task.stages[].fields[].id. Пустая карта
+            допустима; проверка требует результат или вложение.
+        attachments:
+          type: array
+          items:
+            type: string
+            description: ID загруженного документа текущего этапа, созданного стажёром.
+          maxItems: 8
+          uniqueItems: true
+      required:
+      - version
+      - fields
+      additionalProperties: false
+      description: Заменяет черновик целиком и сбрасывает проверку. Сначала загрузите файлы, затем используйте их
+        ID в attachments. Все значения fields — строки, включая числа.
+    VariantInput:
+      type: object
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        variant:
+          type: string
+          description: Значение из Task.context.variants.
+        basis:
+          type: string
+          minLength: 1
+          maxLength: 800
+      required:
+      - version
+      - variant
+      - basis
+      additionalProperties: false
+    HelpInput:
+      type: object
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        text:
+          type: string
+          description: Пустая строка снимает запрос помощи.
+          maxLength: 800
+      required:
+      - version
+      - text
+      additionalProperties: false
+    CommentInput:
+      type: object
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        text:
+          type: string
+          minLength: 1
+          maxLength: 3000
+      required:
+      - version
+      - text
+      additionalProperties: false
+    Finding:
+      type: object
+      properties:
+        id:
+          type: string
+          description: ID в конкретной проверке, например rule-1 или ai-1. При review копируйте фактические ID последней
+            отправки.
+        origin:
+          type: string
+          enum:
+          - rules
+          - gigachat
+        field:
+          type: string
+          description: ID поля этапа.
+        message:
+          type: string
+        source:
+          type: string
+          description: ID источника. Ищите в Check.sources, затем Task.context.sources.
+        fragment:
+          type: string
+      required:
+      - id
+      - origin
+      - field
+      - message
+      - source
+    Check:
+      type: object
+      properties:
+        mode:
+          $ref: '#/components/schemas/AssistantMode'
+        summary:
+          type: string
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Finding'
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Source'
+        checked_at:
+          type: string
+          format: date-time
+        notice:
+          type: string
+      required:
+      - mode
+      - summary
+      - findings
+      - checked_at
+      description: Предварительные замечания, не решение наставника. rules проверяет учебные поля и наличие вложений,
+        не их содержимое. gigachat объединяет правила и модель. SOLEX NL635ZF имеет противоречивые длины 15 и 1500
+        мм — требуется паспорт.
+    ReviewInput:
+      type: object
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        decision:
+          type: string
+          enum:
+          - accepted
+          - changes_requested
+        comment:
+          type: string
+          description: Непустой при changes_requested; также при accepted с confirm. При use_feedback добавляется
+            feedback_draft; итог до 6000 символов.
+          maxLength: 6000
+        findings:
+          type: object
+          additionalProperties:
+            type: string
+            enum:
+            - confirm
+            - dismiss
+          description: 'Обязательная карта: для КАЖДОГО замечания последней отправки его id → confirm/dismiss. Ровно
+            те же ключи; без лишних и пропущенных. Если замечаний нет, передайте {}.'
+        use_feedback:
+          type: boolean
+          default: false
+          description: Добавить приватный feedback_draft. Если черновика нет, 422.
+        minutes:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 1440
+          description: Добровольный замер времени проверки. Отсутствие/null означает, что замер не выполнен.
+      required:
+      - version
+      - decision
+      - findings
+      additionalProperties: false
+      description: Только наставник, только in_review. Для принятия требований Вала 2 сначала подтвердите исполнение.
+        Возврат создаёт черновик из отправленной работы, принятие открывает следующий этап либо завершает задачу.
+    Review:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - accepted
+          - changes_requested
+        comment:
+          type: string
+          description: Непустой при changes_requested; также при accepted с confirm. При use_feedback добавляется
+            feedback_draft; итог до 6000 символов.
+          maxLength: 6000
+        findings:
+          type: object
+          additionalProperties:
+            type: string
+            enum:
+            - confirm
+            - dismiss
+          description: 'Обязательная карта: для КАЖДОГО замечания последней отправки его id → confirm/dismiss. Ровно
+            те же ключи; без лишних и пропущенных. Если замечаний нет, передайте {}.'
+        use_feedback:
+          type: boolean
+          default: false
+          description: Добавить приватный feedback_draft. Если черновика нет, 422.
+        minutes:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 1440
+          description: Добровольный замер времени проверки. Отсутствие/null означает, что замер не выполнен.
+        author:
+          type: string
+          pattern: ^[a-z][a-z0-9._-]{2,39}$
+        reviewed_at:
+          type: string
+          format: date-time
+      required:
+      - decision
+      - comment
+      - findings
+      - author
+      - reviewed_at
+    Submission:
+      type: object
+      properties:
+        id:
+          type: string
+          description: ID, выданный сервером.
+          pattern: ^[0-9a-f]{32}$
+        work:
+          $ref: '#/components/schemas/Work'
+        check:
+          $ref: '#/components/schemas/Check'
+        submitted_at:
+          type: string
+          format: date-time
+        review:
+          $ref: '#/components/schemas/Review'
+      required:
+      - id
+      - work
+      - check
+      - submitted_at
+      description: Снимок отправки. Работа и предварительная проверка сохраняются в истории; решение наставника
+        появляется после review.
+    Comment:
+      type: object
+      properties:
+        author:
+          type: string
+          pattern: ^[a-z][a-z0-9._-]{2,39}$
+        text:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - author
+      - text
+      - created_at
+    Stage:
+      type: object
+      properties:
+        id:
+          type: string
+          description: 'ID из API. Встроенные: requirements, blank, equipment, route; пользовательские и diagram:
+            step-1, step-2 и т. д. Не хардкодьте список.'
+        title:
+          type: string
+        instructions:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/Field'
+        criteria:
+          type: array
+          items:
+            type: string
+        require_file:
+          type: boolean
+          default: false
+        status:
+          $ref: '#/components/schemas/StageStatus'
+        help:
+          type: string
+        draft:
+          $ref: '#/components/schemas/Work'
+        check:
+          $ref: '#/components/schemas/Check'
+        submissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Submission'
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+        feedback_draft:
+          type: string
+          description: Приватный черновик из MCP. Только наставнику; стажёру не выдаётся.
+      required:
+      - id
+      - title
+      - instructions
+      - fields
+      - status
+      - submissions
+      - comments
+      description: locked → working → in_review → accepted; возврат in_review → changes_requested → in_review. Черновик/проверка/помощь
+        доступны в working или changes_requested. Комментарии и AI — в незаблокированном этапе.
+    Document:
+      type: object
+      properties:
+        id:
+          type: string
+          description: ID, выданный сервером.
+          pattern: ^[0-9a-f]{32}$
+        name:
+          type: string
+        content_type:
+          type: string
+        size:
+          type: integer
+          description: Байты.
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        excerpt:
+          type: string
+          description: Текст TXT или MD целиком либо описание PDF или изображения.
+        stage_id:
+          type: string
+          description: Отсутствует у общих материалов наставника.
+        author:
+          type: string
+          pattern: ^[a-z][a-z0-9._-]{2,39}$
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - content_type
+      - size
+      - sha256
+      - author
+      - created_at
+    Task:
+      type: object
+      properties:
+        id:
+          type: string
+          description: ID, выданный сервером.
+          pattern: ^[0-9a-f]{32}$
+        title:
+          type: string
+        description:
+          type: string
+        mentor:
+          $ref: '#/components/schemas/User'
+        trainee:
+          $ref: '#/components/schemas/User'
+        context:
+          $ref: '#/components/schemas/Part'
+        department:
+          type: string
+        confirmed_variant:
+          type: string
+        variant_basis:
+          type: string
+        version:
+          $ref: '#/components/schemas/Version'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Stage'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/Document'
+      required:
+      - id
+      - title
+      - description
+      - mentor
+      - trainee
+      - context
+      - department
+      - version
+      - created_at
+      - updated_at
+      - stages
+      - documents
+      description: 'Полная карточка только для назначенных участников. Поля status нет: берите сводку /tasks либо
+        определяйте по текущему этапу/completed_at.'
+    Progress:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[0-9a-f]{32}$
+        title:
+          type: string
+        subject:
+          type: string
+          description: Название детали или пользовательского шаблона.
+        department:
+          type: string
+        trainee:
+          $ref: '#/components/schemas/User'
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        stage_id:
+          type: string
+        stage_title:
+          type: string
+        accepted:
+          type: integer
+        total:
+          type: integer
+        help:
+          type: string
+        last_feedback:
+          type: string
+        awaiting_since:
+          type: string
+          format: date-time
+        pending_findings:
+          type: integer
+          description: Число замечаний последней отправки текущего этапа в in_review; иначе 0.
+        revisions:
+          type: integer
+          description: Число отправок всех этапов.
+        returns:
+          type: integer
+          description: Число решений changes_requested всех этапов.
+        confirmed_findings:
+          type: integer
+          description: Число confirm во всех состоявшихся проверках наставника.
+        review_minutes:
+          type: integer
+          description: Сумма только явно переданных minutes.
+        timed_reviews:
+          type: integer
+          description: Количество проверок с замером minutes, включая нулевой замер.
+        total_reviews:
+          type: integer
+          description: Количество всех решений наставника.
+        version:
+          $ref: '#/components/schemas/Version'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - title
+      - subject
+      - department
+      - trainee
+      - status
+      - accepted
+      - total
+      - pending_findings
+      - revisions
+      - returns
+      - confirmed_findings
+      - review_minutes
+      - timed_reviews
+      - total_reviews
+      - version
+      - created_at
+      - updated_at
+    Dashboard:
+      type: object
+      properties:
+        trainees:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Progress'
+        awaiting_review:
+          type: integer
+        need_help:
+          type: integer
+          description: Задания с запросом помощи у текущего этапа.
+        reworking:
+          type: integer
+        completed:
+          type: integer
+      required:
+      - tasks
+      - awaiting_review
+      - need_help
+      - reworking
+      - completed
+      description: Только свои задания. trainees только у наставника, если список непустой. Счётчики относятся к
+        заданиям, не этапам и сообщениям.
+    CatalogKind:
+      type: string
+      enum:
+      - tools
+      - equipment
+      - handbook
+      - capabilities
+    CatalogHit:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/CatalogKind'
+        text:
+          type: string
+        source:
+          type: string
+          description: Страница документа либо строка/ячейки таблицы. ДЕМО означает демонстрационный фрагмент.
+        quantity:
+          type: number
+          description: 'Только tools: складской остаток. Наличие не доказывает применимость инструмента.'
+      required:
+      - kind
+      - text
+      - source
+    CatalogStats:
+      type: object
+      properties:
+        tools:
+          type: integer
+        equipment_pages:
+          type: integer
+        tools_source:
+          type: string
+        equipment_source:
+          type: string
+        handbook_pages:
+          type: integer
+        capability_lines:
+          type: integer
+      required:
+      - tools
+      - equipment_pages
+      - tools_source
+      - equipment_source
+      - handbook_pages
+      - capability_lines
+    Library:
+      type: object
+      properties:
+        department:
+          type: string
+        parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Part'
+        files:
+          type: array
+          items:
+            type: string
+            description: Разрешённое и имеющееся имя для /library/{name}.
+        catalog:
+          $ref: '#/components/schemas/CatalogStats'
+        assistant:
+          $ref: '#/components/schemas/AssistantMode'
+      required:
+      - department
+      - parts
+      - files
+      - catalog
+      - assistant
+    ChatInput:
+      type: object
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 3000
+        document_id:
+          type: string
+          description: ID документа задачи либо Source.id из context.sources. Пустая строка/отсутствие — общий контекст.
+            Имя файла библиотеки здесь не ID.
+      required:
+      - question
+      additionalProperties: false
+    Turn:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        task_version:
+          $ref: '#/components/schemas/Version'
+        question:
+          type: string
+        document_id:
+          type: string
+        answer:
+          type: string
+        mode:
+          $ref: '#/components/schemas/AssistantMode'
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Source'
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - task_version
+      - question
+      - answer
+      - mode
+      - sources
+      - created_at
+      description: Один приватный обмен с AI для пользователя + задачи + этапа. Включает вопрос и ответ; роли message
+        отсутствуют. task_version — версия карточки, на которой получен ответ.
+    MessageInput:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 4000
+      required:
+      - text
+      additionalProperties: false
+    Message:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        from:
+          type: string
+          pattern: ^[a-z][a-z0-9._-]{2,39}$
+        to:
+          type: string
+          pattern: ^[a-z][a-z0-9._-]{2,39}$
+        text:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - from
+      - to
+      - text
+      - created_at
+    Users:
+      type: array
+      items:
+        $ref: '#/components/schemas/User'
+    Templates:
+      type: array
+      items:
+        $ref: '#/components/schemas/Template'
+    Tasks:
+      type: array
+      items:
+        $ref: '#/components/schemas/Progress'
+    CatalogHits:
+      type: array
+      items:
+        $ref: '#/components/schemas/CatalogHit'
+    Turns:
+      type: array
+      items:
+        $ref: '#/components/schemas/Turn'
+    Messages:
+      type: array
+      items:
+        $ref: '#/components/schemas/Message'
+  examples:
+    NewDiagramTask:
+      summary: 'Новая задача diagram: реальная форма ответа сервера, демонстрационные ID/время.'
+      value:
+        id: 0123456789abcdef0123456789abcdef
+        title: Разработать схему процесса
+        description: Укажите ответственных и возврат на доработку.
+        mentor:
+          login: mentor
+          name: Наставник
+          role: mentor
+        trainee:
+          login: trainee
+          name: Начинающий технолог
+          role: trainee
+        context:
+          id: diagram
+          name: Схема рабочего процесса
+          sources:
+          - id: step-1
+            reference: Критерии наставника. Схема процесса
+            text: 'Указаны начало, результат и ответственные
+
+              Все развилки подписаны
+
+              Есть возврат на доработку'
+        department: Обучение сотрудников
+        version: 1
+        created_at: '2026-12-12T12:00:00Z'
+        updated_at: '2026-12-12T12:00:00Z'
+        stages:
+        - id: step-1
+          title: Схема процесса
+          instructions: Опишите процесс из задания и приложите схему. Для каждого перехода укажите условие и ответственного.
+          fields:
+          - id: result
+            label: Результат и обоснование
+            source: step-1
+          - id: questions
+            label: Вопросы наставнику
+            source: step-1
+            optional: true
+          criteria:
+          - Указаны начало, результат и ответственные
+          - Все развилки подписаны
+          - Есть возврат на доработку
+          require_file: true
+          status: working
+          submissions: []
+          comments: []
+        documents: []
+    EmptyFindingsReview:
+      summary: Принятие отправки без предварительных замечаний.
+      value:
+        version: 5
+        decision: accepted
+        comment: Критерии выполнены.
+        findings: {}
+tags:
+- name: Сервис
+- name: Сеанс
+- name: Наставник
+- name: Задания
+- name: Этапы
+- name: Файлы
+- name: Источники
+- name: AI
+- name: Сообщения

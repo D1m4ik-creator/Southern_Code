@@ -1,0 +1,59 @@
+CREATE TABLE IF NOT EXISTS users (
+    login text PRIMARY KEY,
+    display_name text NOT NULL,
+    role text NOT NULL CHECK (role IN ('mentor','trainee')),
+    supervisor text REFERENCES users(login),
+    password_hash bytea NOT NULL,
+    CHECK ((role='mentor') = (supervisor IS NULL))
+);
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash bytea PRIMARY KEY,
+    login text NOT NULL REFERENCES users(login),
+    expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS templates (
+    id text PRIMARY KEY,
+    mentor text NOT NULL REFERENCES users(login),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    body jsonb NOT NULL
+);
+
+-- A versioned assignment contains the four stages and all reviewed revisions.
+-- Compare-and-swap updates prevent two reviewers from overwriting one another.
+CREATE TABLE IF NOT EXISTS tasks (
+    id text PRIMARY KEY,
+    mentor text NOT NULL REFERENCES users(login),
+    trainee text NOT NULL REFERENCES users(login),
+    version bigint NOT NULL CHECK (version > 0),
+    updated_at timestamptz NOT NULL,
+    body jsonb NOT NULL,
+    CHECK (mentor <> trainee)
+);
+CREATE INDEX IF NOT EXISTS tasks_mentor ON tasks(mentor,updated_at DESC,id);
+CREATE INDEX IF NOT EXISTS tasks_trainee ON tasks(trainee,updated_at DESC,id);
+
+CREATE TABLE IF NOT EXISTS documents (
+    id text PRIMARY KEY,
+    task_id text NOT NULL REFERENCES tasks(id),
+    content bytea NOT NULL
+);
+CREATE TABLE IF NOT EXISTS conversations (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    task_id text NOT NULL REFERENCES tasks(id),
+    stage text NOT NULL,
+    login text NOT NULL REFERENCES users(login),
+    turn jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS conversations_scope ON conversations(task_id, stage, login, id DESC);
+
+CREATE TABLE IF NOT EXISTS direct_messages (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    sender text NOT NULL REFERENCES users(login),
+    recipient text NOT NULL REFERENCES users(login),
+    body text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (sender <> recipient)
+);
+CREATE INDEX IF NOT EXISTS direct_messages_pair ON direct_messages(sender,recipient,id);

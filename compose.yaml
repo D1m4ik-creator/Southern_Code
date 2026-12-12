@@ -1,0 +1,53 @@
+name: southern-code
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: southern
+      POSTGRES_USER: southern
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/init.ps1 first}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U southern -d southern"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: southern
+      PGDATABASE: southern
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Run scripts/init.ps1 first}
+      PGSSLMODE: disable
+      LISTEN_ADDR: ":8080"
+      DATA_DIR: /data
+      FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000}
+      MENTOR_PASSWORD: ${MENTOR_PASSWORD:?Missing mentor password}
+      TRAINEE_PASSWORD: ${TRAINEE_PASSWORD:?Missing trainee password}
+      MCP_TOKEN: ${MCP_TOKEN:-}
+      GIGACHAT_CREDENTIALS: ${GIGACHAT_CREDENTIALS:-}
+      GIGACHAT_SCOPE: ${GIGACHAT_SCOPE:-GIGACHAT_API_PERS}
+      GIGACHAT_MODEL: ${GIGACHAT_MODEL:-GigaChat}
+      GIGACHAT_CA_FILE: ${GIGACHAT_CA_FILE:-}
+      CLOUDRU_API_KEY: ${CLOUDRU_API_KEY:-}
+    volumes:
+      - ./data:/data:ro
+    ports:
+      - "127.0.0.1:${API_PORT:-18080}:8080"
+    read_only: true
+    stop_grace_period: 115s
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "/server", "-healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+volumes:
+  pgdata:
