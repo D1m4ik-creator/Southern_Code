@@ -210,9 +210,11 @@ func (srv *server) check(w http.ResponseWriter, r *http.Request, u mentor.User) 
 		if err := s.CanCheck(); err != nil {
 			return err
 		}
-		if srv.Assistant.Model != nil && !srv.aiLimit.Allow() {
-			return errLimit
+		release, err := srv.acquireModel()
+		if err != nil {
+			return err
 		}
+		defer release()
 		files, err := srv.evidence(r.Context(), t, s.Draft.Attachments, true)
 		if err != nil {
 			return err
@@ -280,9 +282,11 @@ func (srv *server) chat(w http.ResponseWriter, r *http.Request, u mentor.User) e
 	if s.Status == mentor.Locked {
 		return mentor.ErrState
 	}
-	if srv.Assistant.Model != nil && !srv.aiLimit.Allow() {
-		return errLimit
+	release, err := srv.acquireModel()
+	if err != nil {
+		return err
 	}
+	defer release()
 	history, err := srv.Store.History(r.Context(), t.ID, s.ID, u.Login, 0, 4)
 	if err != nil {
 		return err

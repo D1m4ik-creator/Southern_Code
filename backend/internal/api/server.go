@@ -17,12 +17,12 @@ import (
 
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/assistant"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/mentor"
-	"github.com/D1m4ik-creator/Southern_Code/backend/internal/store"
+	"github.com/D1m4ik-creator/Southern_Code/backend/internal/workflow"
 	"golang.org/x/time/rate"
 )
 
 type Config struct {
-	Store     *store.Store
+	Store     Repository
 	Assistant assistant.Engine
 	DataDir   string
 	MCPToken  string
@@ -33,11 +33,12 @@ type server struct {
 	Config
 	loginLimit *rate.Limiter
 	aiLimit    *rate.Limiter
+	aiSlots    chan struct{}
 }
 type endpoint func(http.ResponseWriter, *http.Request, mentor.User) error
 
 func New(cfg Config) http.Handler {
-	srv := &server{Config: cfg, loginLimit: rate.NewLimiter(3, 20), aiLimit: rate.NewLimiter(2, 12)}
+	srv := &server{Config: cfg, loginLimit: rate.NewLimiter(3, 20), aiLimit: rate.NewLimiter(2, 12), aiSlots: make(chan struct{}, 2)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", srv.health)
 	mux.HandleFunc("POST /api/v1/auth/login", srv.login)
@@ -113,9 +114,26 @@ var errLimit = errors.New("слишком много запросов, попр�
 var errBody = errors.New("ожидается один JSON-объект без неизвестных полей")
 var errSize = errors.New("превышен допустимый размер данных")
 
+func (srv *server) acquireModel() (release func(), err error) {
+	if srv.Assistant.Model == nil {
+		return func() {}, nil
+	}
+	select {
+	case srv.aiSlots <- struct{}{}:
+		release = func() { <-srv.aiSlots }
+		if !srv.aiLimit.Allow() {
+			release()
+			return nil, errLimit
+		}
+		return release, nil
+	default:
+		return nil, errLimit
+	}
+}
+
 func handleError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, store.ErrLogin):
+	case errors.Is(err, workflow.ErrLogin):
 		fail(w, 401, "unauthorized", err.Error())
 	case errors.Is(err, mentor.ErrForbidden):
 		fail(w, 403, "forbidden", err.Error())
@@ -123,7 +141,7 @@ func handleError(w http.ResponseWriter, err error) {
 		fail(w, 404, "not_found", err.Error())
 	case errors.Is(err, mentor.ErrConflict):
 		fail(w, 409, "version_conflict", err.Error())
-	case errors.Is(err, store.ErrLoginTaken):
+	case errors.Is(err, workflow.ErrLoginTaken):
 		fail(w, 409, "login_taken", err.Error())
 	case errors.Is(err, mentor.ErrState):
 		fail(w, 409, "invalid_state", err.Error())
@@ -192,7 +210,7 @@ func (srv *server) requireSession(f endpoint) http.HandlerFunc {
 			return
 		}
 		u, err := srv.Store.SessionUser(r.Context(), token)
-		if errors.Is(err, store.ErrLogin) {
+		if errors.Is(err, workflow.ErrLogin) {
 			fail(w, 401, "unauthorized", "сеанс истёк или недействителен")
 			return
 		}
@@ -219,7 +237,7 @@ func (srv *server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validLogin.MatchString(in.Login) || len(in.Password) > 72 {
-		handleError(w, store.ErrLogin)
+		handleError(w, workflow.ErrLogin)
 		return
 	}
 	session, err := srv.Store.Login(r.Context(), in.Login, in.Password)
