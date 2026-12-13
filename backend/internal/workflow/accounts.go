@@ -3,17 +3,19 @@ package workflow
 import (
 	"errors"
 	"time"
-
-	"github.com/D1m4ik-creator/Southern_Code/backend/internal/mentor"
 )
 
 var ErrLogin = errors.New("неверный логин или пароль")
 var ErrLoginTaken = errors.New("логин уже используется")
+var ErrSession = errors.New("сессия недействительна или истекла")
 
 type Session struct {
-	User      mentor.User `json:"user"`
-	Token     string      `json:"token"`
-	ExpiresAt time.Time   `json:"expires_at"`
+	ID        string    `json:"id"`
+	Login     string    `json:"-"`
+	UserAgent string    `json:"user_agent"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+	Current   bool      `json:"current"`
 }
 
 type Message struct {

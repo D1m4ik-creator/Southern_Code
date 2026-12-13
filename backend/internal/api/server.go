@@ -9,12 +9,12 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/assistant"
+	"github.com/D1m4ik-creator/Southern_Code/backend/internal/auth"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/mentor"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/workflow"
 	"golang.org/x/time/rate"
@@ -23,6 +23,7 @@ import (
 type Config struct {
 	OpenAPIPath string
 	Store       Repository
+	Signer      *auth.Signer
 	Assistant   assistant.Engine
 	DataDir     string
 	MCPToken    string
@@ -55,7 +56,11 @@ func New(cfg Config) http.Handler {
 		register("POST", "/me/mcp-token", srv.rotateMCPToken)
 	}
 	register("POST", "/me/mcp-token/revoke", srv.revokeMCPToken)
-	register("POST", "/auth/logout", srv.logout)
+	mux.HandleFunc("POST /api/v1/auth/refresh", srv.refresh)
+	mux.HandleFunc("POST /api/v1/auth/logout", srv.logout)
+	register("POST", "/auth/logout-all", srv.logoutAll)
+	register("GET", "/auth/sessions", srv.sessions)
+	register("DELETE", "/auth/sessions/{id}", srv.revokeSession)
 	register("GET", "/trainees", srv.trainees)
 	register("POST", "/trainees", srv.createTrainee)
 	register("GET", "/trainees/{login}/learning", srv.learning)
@@ -93,19 +98,8 @@ func New(cfg Config) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store")
-		if strings.HasPrefix(r.URL.Path, "/api/") {
-			w.Header().Add("Vary", "Origin")
-			origin := r.Header.Get("Origin")
-			if origin != "" && slices.Contains(cfg.Origins, origin) {
-				w.Header().Set("Access-Control-Allow-Origin", origin)
-				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
-				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
-				w.Header().Set("Access-Control-Expose-Headers", "Content-Disposition")
-				if r.Method == http.MethodOptions {
-					w.WriteHeader(204)
-					return
-				}
-			}
+		if strings.HasPrefix(r.URL.Path, "/api/") && !srv.allowREST(w, r) {
+			return
 		}
 		mux.ServeHTTP(w, r)
 	})
@@ -146,6 +140,8 @@ func (srv *server) acquireModel() (release func(), err error) {
 
 func handleError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, workflow.ErrSession):
+		fail(w, 401, "unauthorized", "сеанс истёк или недействителен")
 	case errors.Is(err, workflow.ErrLogin):
 		fail(w, 401, "unauthorized", err.Error())
 	case errors.Is(err, mentor.ErrForbidden):
@@ -215,27 +211,6 @@ func bearer(r *http.Request) string {
 	return strings.TrimSpace(token)
 }
 
-func (srv *server) requireSession(f endpoint) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		token := bearer(r)
-		if len(token) != 64 {
-			fail(w, 401, "unauthorized", "нужен токен сеанса")
-			return
-		}
-		u, err := srv.Store.SessionUser(r.Context(), token)
-		if errors.Is(err, workflow.ErrLogin) {
-			fail(w, 401, "unauthorized", "сеанс истёк или недействителен")
-			return
-		}
-		if err == nil {
-			err = f(w, r, u)
-		}
-		if err != nil {
-			handleError(w, err)
-		}
-	}
-}
-
 func (srv *server) login(w http.ResponseWriter, r *http.Request) {
 	if !srv.loginLimit.Allow() {
 		handleError(w, errLimit)
@@ -253,26 +228,20 @@ func (srv *server) login(w http.ResponseWriter, r *http.Request) {
 		handleError(w, workflow.ErrLogin)
 		return
 	}
-	session, err := srv.Store.Login(r.Context(), in.Login, in.Password)
+	u, err := srv.Store.Authenticate(r.Context(), in.Login, in.Password)
 	if err != nil {
 		handleError(w, err)
 		return
 	}
-	respond(w, 200, session)
+	if err := srv.startSession(w, r, u); err != nil {
+		handleError(w, err)
+	}
 }
 
 func (srv *server) me(w http.ResponseWriter, r *http.Request, u mentor.User) error {
 	respond(w, 200, u)
 	return nil
 }
-func (srv *server) logout(w http.ResponseWriter, r *http.Request, u mentor.User) error {
-	if err := srv.Store.Logout(r.Context(), bearer(r)); err != nil {
-		return err
-	}
-	w.WriteHeader(204)
-	return nil
-}
-
 func (srv *server) trainees(w http.ResponseWriter, r *http.Request, u mentor.User) error {
 	if u.Role != mentor.Mentor {
 		return mentor.ErrForbidden

@@ -12,9 +12,13 @@ import (
 type Repository interface {
 	workflow.Tasks
 	Ping(context.Context) error
-	Login(context.Context, string, string) (workflow.Session, error)
-	SessionUser(context.Context, string) (mentor.User, error)
-	Logout(context.Context, string) error
+	Authenticate(context.Context, string, string) (mentor.User, error)
+	CreateSession(context.Context, workflow.Session, string) error
+	SessionUser(context.Context, string, string) (mentor.User, error)
+	RotateSession(context.Context, string, string, string, string) (mentor.User, error)
+	Sessions(context.Context, string) ([]workflow.Session, error)
+	RevokeSession(context.Context, string, string) error
+	RevokeAllSessions(context.Context, string) error
 	RotateMCPToken(context.Context, string, time.Time) (string, error)
 	RevokeMCPToken(context.Context, string) error
 	MCPUser(context.Context, string) (mentor.User, error)

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/assistant"
+	"github.com/D1m4ik-creator/Southern_Code/backend/internal/auth"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/catalog"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/gigachat"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/mentor"
@@ -89,7 +90,23 @@ func setup(t *testing.T) *webTest {
 }
 
 func (w *webTest) configure(model assistant.Model) {
-	w.handler = New(Config{Store: w.db, Assistant: assistant.Engine{Model: model, Catalog: w.library}, MCPToken: testMCP, Origins: []string{"http://localhost:5173"}})
+	w.handler = New(Config{Store: w.db, Signer: testSigner(w.T), Assistant: assistant.Engine{Model: model, Catalog: w.library}, MCPToken: testMCP, Origins: []string{"http://localhost:5173"}})
+}
+
+func testSigner(t *testing.T) *auth.Signer {
+	t.Helper()
+	s, err := auth.New(strings.Repeat("12", 32), strings.Repeat("34", 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func webCredentials(req *http.Request, token string) {
+	req.Header.Set(csrfHeader, "1")
+	if token != "" {
+		req.AddCookie(&http.Cookie{Name: accessCookie, Value: token})
+	}
 }
 
 func (w *webTest) request(method, path, token string, body any, status int, out any) []byte {
@@ -101,8 +118,10 @@ func (w *webTest) request(method, path, token string, body any, status int, out 
 	req := httptest.NewRequest(method, path, bytes.NewReader(data))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
-	if token != "" {
+	if path == "/mcp" && token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
+	} else {
+		webCredentials(req, token)
 	}
 	rr := httptest.NewRecorder()
 	w.handler.ServeHTTP(rr, req)
@@ -119,12 +138,7 @@ func (w *webTest) request(method, path, token string, body any, status int, out 
 
 func (w *webTest) login(login string) string {
 	w.Helper()
-	var result workflow.Session
-	w.request("POST", apiPrefix+"/auth/login", "", map[string]string{"login": login, "password": "testing-" + login}, 200, &result)
-	if len(result.Token) != 64 || result.User.Login != login {
-		w.Fatal("invalid session")
-	}
-	return result.Token
+	return w.browserLogin(login).access
 }
 
 func (w *webTest) assign(template string) mentor.Task {
@@ -324,7 +338,7 @@ func TestConcurrentRevision(t *testing.T) {
 			body := fmt.Sprintf(`{"version":1,"fields":{"material":"%s"}}`, grade)
 			req := httptest.NewRequest("PUT", path, strings.NewReader(body))
 			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("Authorization", "Bearer "+w.traineeToken)
+			webCredentials(req, w.traineeToken)
 			rr := httptest.NewRecorder()
 			w.handler.ServeHTTP(rr, req)
 			codes <- rr.Code
@@ -371,7 +385,7 @@ func TestCustomAssignmentWithImage(t *testing.T) {
 	}
 	req := httptest.NewRequest("POST", path, &form)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
-	req.Header.Set("Authorization", "Bearer "+w.traineeToken)
+	webCredentials(req, w.traineeToken)
 	rr := httptest.NewRecorder()
 	w.handler.ServeHTTP(rr, req)
 	if rr.Code != 200 || json.NewDecoder(rr.Body).Decode(&task) != nil || len(task.Documents) != 1 {

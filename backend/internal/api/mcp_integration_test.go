@@ -19,7 +19,7 @@ func (w *webTest) personalKey(session string, revoke bool, status int) string {
 		path += "/revoke"
 	}
 	req := httptest.NewRequest("POST", path, nil)
-	req.Header.Set("Authorization", "Bearer "+session)
+	webCredentials(req, session)
 	rr := httptest.NewRecorder()
 	w.handler.ServeHTTP(rr, req)
 	if rr.Code != status {
@@ -70,7 +70,7 @@ func TestMCPPersonalKeys(t *testing.T) {
 	w.request("POST", "/mcp", w.mentorToken, nil, 401, nil)
 	w.request("POST", "/mcp", "", nil, 401, nil)
 	w.request("POST", "/mcp", w.traineeToken, nil, 401, nil)
-	w.handler = New(Config{Store: w.db, MCPEnabled: true})
+	w.handler = New(Config{Store: w.db, Signer: testSigner(t), MCPEnabled: true})
 	w.request("POST", "/mcp", testMCP, nil, 401, nil)
 	w.callAs(key, "get_progress", map[string]any{}, true)
 	w.personalKey(w.mentorToken, true, 204)

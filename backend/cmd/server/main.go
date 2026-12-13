@@ -16,6 +16,7 @@ import (
 
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/api"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/assistant"
+	"github.com/D1m4ik-creator/Southern_Code/backend/internal/auth"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/catalog"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/gigachat"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/store"
@@ -79,6 +80,10 @@ func run(addr string) error {
 	parent, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	dataDir := os.Getenv("DATA_DIR")
+	signer, err := auth.New(os.Getenv("JWT_ACCESS_KEY"), os.Getenv("JWT_REFRESH_KEY"))
+	if err != nil {
+		return err
+	}
 	library, err := catalog.Load(dataDir)
 	if err != nil {
 		return err
@@ -125,7 +130,7 @@ func run(addr string) error {
 		specPath = "../docs/openapi.yaml"
 	}
 	mcpEnabled := token != "" || strings.EqualFold(os.Getenv("MCP_ENABLED"), "true")
-	handler := api.New(api.Config{Store: db, Assistant: engine, DataDir: dataDir, MCPToken: token, MCPEnabled: mcpEnabled, Origins: origins, OpenAPIPath: specPath})
+	handler := api.New(api.Config{Store: db, Signer: signer, Assistant: engine, DataDir: dataDir, MCPToken: token, MCPEnabled: mcpEnabled, Origins: origins, OpenAPIPath: specPath})
 	server := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 120 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32768}
 	listener, err := net.Listen("tcp", addr)

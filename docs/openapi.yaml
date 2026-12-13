@@ -1,12 +1,14 @@
 openapi: 3.1.0
 info:
   title: Платформа наставничества — REST API
-  version: 1.2.0
+  version: 2.0.0
   description: 'Контракт текущего Go backend для разработки фронтенда.
 
 
-    Авторизация: Authorization: Bearer <session.token> из /api/v1/auth/login. Сеанс действует 12 часов. Роли mentor
-    и trainee; принадлежность задания проверяется сервером. Чужие задания и недоступные собеседники возвращают 404.
+    Авторизация REST только через HttpOnly cookies, устанавливаемые login и refresh. users_access_token — JWT на 15 минут
+    с Path=/api/v1. Срок users_refresh_token с Path=/api/v1/auth ограничен 30 днями с момента входа.
+    Обе cookies имеют SameSite=Lax и Secure (кроме локального HTTP). Authorization для REST не используется.
+    Сервер проверяет роль (mentor или trainee) и доступ к заданию. Чужие задания и недоступные собеседники возвращают 404.
 
 
     JSON-запросы: Content-Type: application/json, один объект без неизвестных полей; максимум 256 КиБ (262144 байта).
@@ -25,11 +27,19 @@ info:
 
 
     Для GigaCowork выпустите личный токен наставника через POST /api/v1/me/mcp-token.
-    Он действует только на /mcp. В Swagger используйте обычный токен сеанса.
+    Он действует только на /mcp. В Swagger UI выполните login: браузер сохраняет cookies и отправляет их автоматически.
+    Кнопка Authorize и ручная установка Cookie не нужны; JWT не выдаются в JSON и недоступны JavaScript.
+
+
+    Все изменяющие REST-запросы (POST, PUT, DELETE, включая login) требуют X-CSRF-Protection: 1.
+    Swagger UI добавляет этот заголовок автоматически. Если передан Origin, допускается только origin API либо
+    точное совпадение с FRONTEND_ORIGINS. Нарушение CSRF или Origin возвращает 403 forbidden.
+    Для запросов из браузера с другого разрешённого origin задавайте credentials: include.
 
 
     Все ответы получают Cache-Control: no-store и X-Content-Type-Options: nosniff. Разрешённые Origin задаёт сервер:
-    CORS GET/POST/PUT/OPTIONS, разрешены Authorization/Content-Type, доступен Content-Disposition. Preflight разрешённого
+    CORS с credentials: GET/POST/PUT/DELETE/OPTIONS, разрешены Content-Type/X-CSRF-Protection,
+    доступен Content-Disposition. Preflight разрешённого
     Origin возвращает 204. Неизвестный маршрут и неверный HTTP-метод могут возвращать стандартный text/plain ответ
     net/http (404/405), а не JSON Error.'
 servers:
@@ -42,7 +52,7 @@ servers:
       default: '18080'
       description: Порт сервера; задайте фактическое значение.
 security:
-- sessionBearer: []
+- accessCookie: []
 paths:
   /healthz:
     get:
@@ -64,6 +74,9 @@ paths:
     post:
       operationId: login
       summary: Войти по логину и паролю
+      description: >-
+        Создаёт новый сеанс и устанавливает две HttpOnly cookies. Требует X-CSRF-Protection: 1
+        и допустимый Origin, если он передан. Токены отсутствуют в JSON.
       tags:
       - Сеанс
       responses:
@@ -73,10 +86,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Session'
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookies'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '413':
           $ref: '#/components/responses/TooLarge'
         '429':
@@ -156,13 +174,116 @@ paths:
     post:
       operationId: logout
       summary: Завершить текущий сеанс
+      description: >-
+        Запрос без тела. Принимает refresh либо access cookie и завершает текущий сеанс.
+        Идемпотентен: даже без авторизации отвечает 204 и очищает обе cookies.
+        Требует X-CSRF-Protection: 1 и допустимый Origin, если он передан.
+      security: []
       tags:
       - Сеанс
       responses:
         '204':
-          description: Операция выполнена; тело отсутствует.
+          description: Сеанс завершён или отсутствует; тело отсутствует, обе cookies очищены.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/ClearedSessionCookies'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Обновить cookies текущего сеанса
+      tags: [Сеанс]
+      description: >-
+        Запрос без тела, только с users_refresh_token. Требует X-CSRF-Protection: 1 и допустимый
+        Origin, если он передан. Заменяет оба токена. Сеанс завершается через 30 дней от исходного входа.
+        Повторное использование старого refresh завершает этот сеанс досрочно.
+        Не отправляйте параллельные refresh, включая запросы из разных вкладок.
+      security:
+      - refreshCookie: []
+      responses:
+        '200':
+          description: Обе cookies заменены; токены отсутствуют в JSON.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookies'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/auth/sessions:
+    get:
+      operationId: listSessions
+      summary: Получить свои активные сеансы
+      tags: [Сеанс]
+      responses:
+        '200':
+          description: Активные сеансы текущего пользователя; пустой список — [].
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserSession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/auth/sessions/{id}:
+    delete:
+      operationId: revokeSession
+      summary: Завершить выбранный свой сеанс
+      tags: [Сеанс]
+      description: >-
+        Требует access cookie, X-CSRF-Protection: 1 и допустимый Origin, если он передан.
+        При удалении текущего сеанса очищает обе cookies. Чужой или отсутствующий сеанс возвращает 404.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{32}$'
+      responses:
+        '204':
+          description: Выбранный сеанс завершён; тело отсутствует.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/ClearedSessionCookies'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/auth/logout-all:
+    post:
+      operationId: logoutAll
+      summary: Завершить все свои сеансы
+      tags: [Сеанс]
+      description: >-
+        Запрос без тела. Требует access cookie, X-CSRF-Protection: 1 и допустимый Origin, если он передан.
+        Завершает все REST-сеансы текущего пользователя и очищает обе cookies.
+      responses:
+        '204':
+          description: Все сеансы завершены; тело отсутствует, обе cookies очищены.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/ClearedSessionCookies'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/Internal'
   /api/v1/trainees:
@@ -1102,6 +1223,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -1170,6 +1293,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -1265,6 +1390,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '413':
@@ -1287,11 +1414,38 @@ paths:
       - $ref: '#/components/parameters/ContactLogin'
 components:
   securitySchemes:
-    sessionBearer:
-      type: http
-      scheme: bearer
-      bearerFormat: opaque 64 lowercase hex characters
-      description: Session.token из login; не ключ GigaChat и не MCP-токен.
+    accessCookie:
+      type: apiKey
+      in: cookie
+      name: users_access_token
+      description: >-
+        HttpOnly JWT на 15 минут; Path=/api/v1, SameSite=Lax, Secure кроме локального HTTP.
+        Получите через login; браузер отправляет cookie автоматически. В Swagger UI выполните login.
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: users_refresh_token
+      description: >-
+        HttpOnly JWT; Path=/api/v1/auth, SameSite=Lax, Secure кроме локального HTTP.
+        Срок сеанса — 30 дней от входа без продления. Используется для обновления и выхода.
+  headers:
+    SessionCookies:
+      description: >-
+        Два отдельных заголовка Set-Cookie (не объединять запятой):
+        users_access_token=<JWT>; Path=/api/v1; HttpOnly; SameSite=Lax; Secure
+        и users_refresh_token=<JWT>; Path=/api/v1/auth; HttpOnly; SameSite=Lax; Secure.
+        Access истекает через 15 минут; refresh — через 30 дней от исходного входа без продления.
+        Secure отсутствует только при локальном HTTP. JavaScript не может прочитать cookies или Set-Cookie.
+      schema:
+        type: string
+    ClearedSessionCookies:
+      description: >-
+        Два отдельных заголовка Set-Cookie очищают users_access_token с Path=/api/v1
+        и users_refresh_token с Path=/api/v1/auth (пустое значение, Max-Age=0 и истёкший Expires).
+        HttpOnly, SameSite=Lax, Secure кроме локального HTTP. При DELETE sessions/{id} — только
+        если удалён текущий сеанс; logout очищает cookies даже без авторизации.
+      schema:
+        type: string
   parameters:
     TraineeLogin:
       name: login
@@ -1368,13 +1522,18 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Unauthorized:
-      description: 'unauthorized: неверные учётные данные, токен отсутствует, недействителен или истёк.'
+      description: >-
+        unauthorized: неверные учётные данные или требуемая cookie отсутствует, недействительна,
+        истекла либо сеанс отозван. REST не принимает Authorization. Refresh требует refresh cookie,
+        остальные защищённые операции — access cookie. Повтор старого refresh завершает текущий сеанс.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
     Forbidden:
-      description: 'forbidden: действие недоступно для роли или назначения файла.'
+      description: >-
+        forbidden: действие недоступно для роли или назначения файла; для любого изменяющего REST-запроса
+        также отсутствует/неверен X-CSRF-Protection: 1 либо передан недопустимый Origin.
       content:
         application/json:
           schema:
@@ -1724,18 +1883,45 @@ components:
       properties:
         user:
           $ref: '#/components/schemas/User'
-        token:
+        session_id:
           type: string
-          description: Сеансовый Bearer-токен.
-          pattern: ^[0-9a-f]{64}$
-        expires_at:
+          description: Идентификатор сеанса.
+          pattern: ^[0-9a-f]{32}$
+        access_expires_at:
+          type: string
+          format: date-time
+        refresh_expires_at:
           type: string
           format: date-time
       required:
       - user
-      - token
-      - expires_at
-      description: Сеанс действует 12 часов. Logout отзывает переданный токен. Пароли в ответ не включаются.
+      - session_id
+      - access_expires_at
+      - refresh_expires_at
+      additionalProperties: false
+      description: >-
+        Результат login/refresh. JWT передаются только в двух HttpOnly cookies, не в JSON.
+        Access действует до 15 минут. Сеанс действует 30 дней от входа без продления.
+    UserSession:
+      type: object
+      required: [id, user_agent, created_at, expires_at, current]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          pattern: ^[0-9a-f]{32}$
+        user_agent:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: Конец срока сеанса — 30 дней от входа.
+        current:
+          type: boolean
+          description: Сеанс, которому принадлежит access cookie текущего запроса.
     LoginInput:
       type: object
       properties:

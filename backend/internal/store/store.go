@@ -3,7 +3,6 @@ package store
 
 import (
 	"context"
-	"crypto/sha256"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -86,16 +85,13 @@ func (s *Store) Init(ctx context.Context, mentorPassword, traineePassword string
 		if err != nil {
 			return err
 		}
-		if _, err = tx.Exec(ctx, "DELETE FROM sessions WHERE login=$1", seed.login); err != nil {
-			return err
-		}
 	}
 	return tx.Commit(ctx)
 }
 
-func (s *Store) Login(ctx context.Context, login, password string) (workflow.Session, error) {
+func (s *Store) Authenticate(ctx context.Context, login, password string) (mentor.User, error) {
 	if len(password) > 72 {
-		return workflow.Session{}, workflow.ErrLogin
+		return mentor.User{}, workflow.ErrLogin
 	}
 	var u mentor.User
 	var hash []byte
@@ -104,34 +100,12 @@ func (s *Store) Login(ctx context.Context, login, password string) (workflow.Ses
 	if missing {
 		hash = s.missingUserHash
 	} else if err != nil {
-		return workflow.Session{}, err
+		return mentor.User{}, err
 	}
 	if bcrypt.CompareHashAndPassword(hash, []byte(password)) != nil || missing {
-		return workflow.Session{}, workflow.ErrLogin
+		return mentor.User{}, workflow.ErrLogin
 	}
-	token := mentor.ID() + mentor.ID()
-	sum := sha256.Sum256([]byte(token))
-	expires := time.Now().UTC().Add(12 * time.Hour)
-	_, err = s.db.Exec(ctx, `WITH expired AS (DELETE FROM sessions WHERE expires_at<=now())
-        INSERT INTO sessions(token_hash,login,expires_at) VALUES($1,$2,$3)`, sum[:], login, expires)
-	return workflow.Session{User: u, Token: token, ExpiresAt: expires}, err
-}
-
-func (s *Store) SessionUser(ctx context.Context, token string) (mentor.User, error) {
-	var u mentor.User
-	sum := sha256.Sum256([]byte(token))
-	err := s.db.QueryRow(ctx, `SELECT u.login,u.display_name,u.role FROM sessions s JOIN users u ON u.login=s.login
-        WHERE s.token_hash=$1 AND s.expires_at>now()`, sum[:]).Scan(&u.Login, &u.Name, &u.Role)
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = workflow.ErrLogin
-	}
-	return u, err
-}
-
-func (s *Store) Logout(ctx context.Context, token string) error {
-	sum := sha256.Sum256([]byte(token))
-	_, err := s.db.Exec(ctx, "DELETE FROM sessions WHERE token_hash=$1", sum[:])
-	return err
+	return u, nil
 }
 
 // CreateMentor is only exposed through the local server administration command.

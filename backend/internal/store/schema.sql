@@ -13,6 +13,35 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
 
+-- Browser JWT sessions use a separate table so upgrades preserve legacy rows.
+-- Legacy bearer sessions above are no longer read by the application.
+CREATE TABLE IF NOT EXISTS web_sessions (
+    id text PRIMARY KEY,
+    login text NOT NULL REFERENCES users(login) ON DELETE CASCADE,
+    refresh_hash bytea NOT NULL CHECK (octet_length(refresh_hash) = 32),
+    user_agent text NOT NULL,
+    created_at timestamptz NOT NULL,
+    expires_at timestamptz NOT NULL,
+    CHECK (expires_at > created_at)
+);
+CREATE INDEX IF NOT EXISTS web_sessions_expiry ON web_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS web_sessions_login ON web_sessions(login,created_at DESC,id);
+
+CREATE OR REPLACE FUNCTION revoke_changed_user_web_sessions() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.password_hash IS DISTINCT FROM OLD.password_hash
+       OR NEW.role IS DISTINCT FROM OLD.role THEN
+        DELETE FROM web_sessions WHERE login = NEW.login;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS users_revoke_web_sessions ON users;
+CREATE TRIGGER users_revoke_web_sessions
+AFTER UPDATE OF password_hash, role ON users
+FOR EACH ROW EXECUTE FUNCTION revoke_changed_user_web_sessions();
+
 CREATE TABLE IF NOT EXISTS templates (
     id text PRIMARY KEY,
     mentor text NOT NULL REFERENCES users(login),
