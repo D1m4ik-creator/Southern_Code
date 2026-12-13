@@ -31,8 +31,8 @@
     box-shadow 0.2s;
 }
 .prompt-bar__field:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 6%, transparent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .prompt-bar__field::before {
   content: "";
@@ -42,7 +42,7 @@
   border-radius: inherit;
   background: radial-gradient(
     140% 120% at 0% 100%,
-    color-mix(in srgb, var(--pb-spark) 5%, transparent),
+    color-mix(in srgb, var(--pb-spark) 12%, transparent),
     transparent 62%
   );
   opacity: 0;
@@ -147,8 +147,14 @@
 }
 .prompt-bar .prompt-bar__source:focus-visible {
   outline: 1px solid color-mix(in srgb, var(--accent) 65%, var(--border));
-  outline-offset: 2px;
+  outline-offset: -1px;
   box-shadow: none;
+}
+.prompt-bar .prompt-bar__source > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: none;
 }
 .prompt-bar__context {
   min-width: 0;
