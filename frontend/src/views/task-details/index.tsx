@@ -7,7 +7,6 @@ import {
   Check,
   CheckCheck,
   ChevronLeft,
-  Download,
   FileText,
   Lock,
   MessageSquare,
@@ -26,7 +25,8 @@ import { StageEditor } from "@/features/task-stage";
 import { StageReview } from "@/features/stage-review";
 import { useTaskActions } from "@/entities/task";
 import { AssistantChat } from "@/features/assistant-chat";
-import { api, errorMessage, request } from "@/shared/api/client";
+import { TaskReport } from "@/features/task-report";
+import { api, errorMessage } from "@/shared/api/client";
 import type { Schema, Stage, Task } from "@/shared/api/types";
 import {
   Badge,
@@ -182,19 +182,6 @@ export function TaskDetailsView({ id }: { id: string }) {
       toast.error(`${errorMessage(error)} Текст остался в форме.`);
     }
   }
-  async function exportTask() {
-    try {
-      const response = await request(`/api/v1/tasks/${id}/export`);
-      const url = URL.createObjectURL(await response.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `task-${id}.md`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) {
-      toast.error(errorMessage(error));
-    }
-  }
   return (
     <>
       <Link href="/tasks" className="back-link">
@@ -212,14 +199,7 @@ export function TaskDetailsView({ id }: { id: string }) {
           <Badge tone={statusTone(stage.status)}>
             {statusLabels[stage.status]}
           </Badge>
-          <Button
-            variant="secondary"
-            className="icon-button"
-            aria-label="Экспортировать историю задания"
-            onClick={() => void exportTask()}
-          >
-            <Download size={17} />
-          </Button>
+          <TaskReport task={task} />
           <Button
             variant="secondary"
             className="chat-toggle"
