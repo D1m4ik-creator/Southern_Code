@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Платформа наставничества — REST API
-  version: 2.1.0
+  version: 2.2.0
   description: 'Контракт текущего Go backend для разработки фронтенда.
 
 
@@ -976,6 +976,75 @@ paths:
         чат AI и feedback_draft в экспорт не включаются.
       parameters:
       - $ref: '#/components/parameters/TaskID'
+  /api/v1/tasks/{task}/report:
+    post:
+      operationId: generateTaskReport
+      summary: Скачать отчёт с резюме GigaChat в Word или PDF
+      tags: [Задания]
+      description: >-
+        Только стажёр и наставник задания. После приёмки первого этапа доступен промежуточный
+        отчёт, после завершения всех этапов итоговый. Каждый запрос вызывает GigaChat.
+        В модель уходят название, число этапов, заголовки и ограниченные по длине значения
+        принятых полей. Полные значения и опубликованные комментарии к принятым версиям
+        добавляет сервер. Черновики, личные диалоги и содержимое файлов исключены.
+        Ответ содержит байты файла. Версия задания не меняется.
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [format]
+              properties:
+                format:
+                  type: string
+                  enum: [docx, pdf]
+            example: {format: docx}
+      responses:
+        '200':
+          description: Отчёт для скачивания.
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+              example: attachment; filename="report-0123456789abcdef0123456789abcdef-v12.docx"
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Нет принятых этапов или задание изменилось во время генерации.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '502':
+          $ref: '#/components/responses/AIUnavailable'
+        '503':
+          description: 'ai_disabled: GigaChat не настроен. Доступен GET /api/v1/tasks/{task}/export в Markdown.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/tasks/{task}/variant:
     put:
       operationId: confirmVariant
@@ -1464,7 +1533,9 @@ paths:
       description: 'Обе роли, кроме locked. Без version в запросе: сервер фиксирует task_version и возвращает 409,
         если карточка изменилась во время AI-вызова. Создание Turn не увеличивает Task.version. Контекст: инструкция,
         текущая работа, принятые предыдущие этапы, опубликованная обратная связь, последние общие комментарии, источники
-        и выбранный документ; до 4 своих предыдущих обменов. Приватные черновики наставника и чужие AI-диалоги не
+        и выбранный документ. Память ограничена текущим пользователем и заданием. Модель получает до 4 пар
+        вопрос–ответ с номерами этапов. До 2 последних пар берутся суммарно с предыдущих этапов,
+        остальные с текущего. GET по-прежнему возвращает только диалог запрошенного этапа. Приватные черновики наставника и чужие AI-диалоги не
         попадают в prompt. Бинарное выбранное вложение передаётся GigaChat; rules выдаёт явно обозначенную локальную
         справку. Явный поиск в вопросе: tools:, equipment:, handbook:, capabilities:.'
       parameters:

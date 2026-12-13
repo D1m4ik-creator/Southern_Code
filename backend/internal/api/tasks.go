@@ -296,7 +296,7 @@ func (srv *server) chat(w http.ResponseWriter, r *http.Request, u mentor.User) e
 		return err
 	}
 	defer release()
-	history, err := srv.Store.History(r.Context(), t.ID, s.ID, u.Login, 0, 4)
+	history, err := srv.Store.ChatMemory(r.Context(), t, s.ID, u.Login)
 	if err != nil {
 		return err
 	}

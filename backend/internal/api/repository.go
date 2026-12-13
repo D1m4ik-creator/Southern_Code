@@ -46,5 +46,6 @@ type Repository interface {
 	Progress(context.Context, string) ([]mentor.Progress, error)
 	Content(context.Context, string, string) ([]byte, error)
 	History(context.Context, string, string, string, int64, int) ([]mentor.Turn, error)
+	ChatMemory(context.Context, *mentor.Task, string, string) ([]mentor.Turn, error)
 	SaveTurn(context.Context, *mentor.Task, string, string, *mentor.Turn) error
 }
