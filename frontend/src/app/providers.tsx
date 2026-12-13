@@ -10,8 +10,12 @@ function SessionEvents({ client }: { client: QueryClient }) {
   const router = useRouter();
   useEffect(() => {
     const expired = () => {
-      client.clear();
+      // Keep the active session query attached to its observers so AppShell
+      // receives the signed-out state and redirects to the login page.
       client.setQueryData(sessionKey, null);
+      client.removeQueries({
+        predicate: (query) => query.queryKey[0] !== sessionKey[0],
+      });
     };
     const channel =
       typeof BroadcastChannel !== "undefined"
