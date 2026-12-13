@@ -58,6 +58,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/admin/users": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Получить пользователей
+     * @description Только администратор. Возвращает массив пользователей, включая администратора.
+     */
+    get: operations["adminListUsers"];
+    put?: never;
+    /**
+     * Создать наставника или стажёра
+     * @description Только администратор. Для стажёра supervisor обязателен и должен указывать на наставника. Для наставника supervisor не задаётся. Создать администратора через API нельзя.
+     */
+    post: operations["adminCreateUser"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/users/{login}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Изменить имя или пароль пользователя
+     * @description Только администратор, только для mentor и trainee. Логин и роль не изменяются. Попытка изменить администратора возвращает 403. Пароли встроенных mentor и trainee меняются только через окружение; передача password для них возвращает 422.
+     */
+    patch: operations["adminUpdateUser"];
+    trace?: never;
+  };
+  "/api/v1/admin/trainees/{login}/mentor": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Назначить стажёру наставника
+     * @description Только администратор. Передаёт новому наставнику стажёра и его задания. План обучения сохраняется: меняется mentor и увеличивается version плана.
+     */
+    put: operations["adminAssignMentor"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/me/mcp-token": {
     parameters: {
       query?: never;
@@ -895,7 +959,7 @@ export interface components {
     };
     KnowledgeArticles: components["schemas"]["KnowledgeArticle"][];
     /** @enum {string} */
-    Role: "mentor" | "trainee";
+    Role: "admin" | "mentor" | "trainee";
     /** @enum {string} */
     AssistantMode: "rules" | "gigachat";
     /** @enum {string} */
@@ -919,6 +983,35 @@ export interface components {
       login: string;
       name: string;
       role: components["schemas"]["Role"];
+    };
+    AdminUser: components["schemas"]["User"] & {
+      /** @description Логин наставника стажёра; у остальных ролей отсутствует. */
+      supervisor?: string;
+    };
+    AdminCreateUserInput: {
+      login: string;
+      name: string;
+      /** @enum {string} */
+      role: "mentor" | "trainee";
+      /**
+       * Format: password
+       * @description 12–72 байта UTF-8, непустой после удаления пробелов.
+       */
+      password: string;
+      /** @description Обязателен только для trainee; логин существующего наставника. */
+      supervisor?: string;
+    } & unknown;
+    AdminUpdateUserInput: {
+      name?: string;
+      /**
+       * Format: password
+       * @description 12–72 байта UTF-8. Для встроенных mentor и trainee недоступно.
+       */
+      password?: string;
+    };
+    AdminAssignMentorInput: {
+      /** @description Логин существующего наставника. */
+      mentor: string;
     };
     /** @description Результат login/refresh. JWT передаются только в двух HttpOnly cookies, не в JSON. Access действует до 15 минут. Сеанс действует 30 дней от входа без продления. */
     Session: {
@@ -1565,6 +1658,133 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthorized"];
+      500: components["responses"]["Internal"];
+    };
+  };
+  adminListUsers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Пользователи; пустой список возвращается как []. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminUser"][];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      500: components["responses"]["Internal"];
+    };
+  };
+  adminCreateUser: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminCreateUserInput"];
+      };
+    };
+    responses: {
+      /** @description Пользователь создан. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminUser"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      /** @description Логин уже занят. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+      422: components["responses"]["Validation"];
+      500: components["responses"]["Internal"];
+    };
+  };
+  adminUpdateUser: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        login: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminUpdateUserInput"];
+      };
+    };
+    responses: {
+      /** @description Обновлённый пользователь. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminUser"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      422: components["responses"]["Validation"];
+      500: components["responses"]["Internal"];
+    };
+  };
+  adminAssignMentor: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        login: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdminAssignMentorInput"];
+      };
+    };
+    responses: {
+      /** @description Стажёр с назначенным наставником. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminUser"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      422: components["responses"]["Validation"];
       500: components["responses"]["Internal"];
     };
   };

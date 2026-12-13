@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "api:generate": "openapi-typescript ../docs/openapi.yaml --default-non-nullable false -o src/shared/api/schema.d.ts",
+    "api:generate": "openapi-typescript ../docs/openapi.yaml --default-non-nullable false -o src/shared/api/schema.d.ts && prettier --write --ignore-path .gitignore src/shared/api/schema.d.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "format": "prettier --write .",
