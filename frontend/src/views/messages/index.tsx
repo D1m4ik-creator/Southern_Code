@@ -6,8 +6,8 @@ import { useSession } from "@/entities/user";
 import { api, errorMessage, json } from "@/shared/api/client";
 import type { Schema } from "@/shared/api/types";
 import { initials, formatDate } from "@/shared/lib/utils";
+import { submitMessageOnEnter } from "@/shared/lib/chat-keyboard";
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
@@ -62,10 +62,15 @@ function Conversation({ login, name }: { login: string; name: string }) {
         <span className="avatar">{initials(name)}</span>
         <div>
           <h2>{name}</h2>
-          <small className="muted">Личная переписка · не передаётся ИИ</small>
+          <small className="muted">
+            {user?.role === "mentor" ? "Стажёр" : "Наставник"}
+          </small>
         </div>
       </header>
-      <div className="conversation-body" aria-live="polite">
+      <div
+        className={`conversation-body ${!messages.data?.length ? "conversation-body--empty" : ""}`}
+        aria-live="polite"
+      >
         {messages.isPending ? (
           <Spinner />
         ) : messages.isError ? (
@@ -89,13 +94,13 @@ function Conversation({ login, name }: { login: string; name: string }) {
             </article>
           ))
         )}
-        <div ref={bottom} />
+        {!!messages.data?.length && <div ref={bottom} />}
       </div>
       <form
         className="message-composer"
         onSubmit={(e) => {
           e.preventDefault();
-          if (text.trim()) send.mutate();
+          if (text.trim() && !send.isPending) send.mutate();
         }}
       >
         <Textarea
@@ -105,6 +110,11 @@ function Conversation({ login, name }: { login: string; name: string }) {
           placeholder="Напишите сообщение…"
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) =>
+            submitMessageOnEnter(e, () => {
+              if (text.trim() && !send.isPending) send.mutate();
+            })
+          }
         />
         <Button
           className="icon-button"
@@ -115,6 +125,9 @@ function Conversation({ login, name }: { login: string; name: string }) {
         >
           <ArrowUp size={21} />
         </Button>
+        <small className="composer-hint">
+          Enter — отправить · Shift + Enter — новая строка
+        </small>
         {send.isError && (
           <p className="field-error" role="alert">
             {errorMessage(send.error)}
@@ -139,7 +152,6 @@ export function MessagesView() {
           <h1>Сообщения</h1>
           <p>Личная переписка с наставником или вашими стажёрами.</p>
         </div>
-        <Badge>Отдельно от ИИ-чата</Badge>
       </header>
       {contacts.isPending ? (
         <Spinner />

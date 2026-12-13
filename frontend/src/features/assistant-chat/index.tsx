@@ -12,6 +12,8 @@ import { api, errorMessage, json } from "@/shared/api/client";
 import type { Stage, Task, Schema } from "@/shared/api/types";
 import { Badge, Button, ErrorState, Textarea } from "@/shared/ui";
 import { DocumentButton } from "@/shared/ui/document-button";
+import { Select } from "@/shared/ui/select";
+import { submitMessageOnEnter } from "@/shared/lib/chat-keyboard";
 export function AssistantChat({ task, stage }: { task: Task; stage: Stage }) {
   const [question, setQuestion] = useState(""),
     [documentId, setDocumentId] = useState("");
@@ -85,7 +87,7 @@ export function AssistantChat({ task, stage }: { task: Task; stage: Stage }) {
             retry={() => void history.refetch()}
           />
         )}
-        {!turns.length && !history.isPending && (
+        {!turns.length && !history.isPending && !history.isError && (
           <div className="chat-welcome">
             <Sparkles size={27} />
             <h3>Разберёмся вместе</h3>
@@ -141,49 +143,49 @@ export function AssistantChat({ task, stage }: { task: Task; stage: Stage }) {
         className="chat-composer"
         onSubmit={(e) => {
           e.preventDefault();
-          if (question.trim()) send.mutate();
+          if (question.trim() && !send.isPending && stage.status !== "locked")
+            send.mutate();
         }}
       >
-        <label className="sr-only" htmlFor={`chat-source-${stage.id}`}>
-          Контекст вопроса
-        </label>
-        <select
-          className="input"
-          id={`chat-source-${stage.id}`}
+        <Select
+          label="Контекст вопроса"
           value={documentId}
-          onChange={(e) => setDocumentId(e.target.value)}
-        >
-          <option value="">Все документы задания</option>
-          {sources.map((s, i) => (
-            <option key={`${s.id}-${i}`} value={s.id}>
-              {s.label}
-            </option>
-          ))}
-        </select>
+          onValueChange={setDocumentId}
+          options={[
+            { value: "", label: "Все документы задания" },
+            ...Array.from(
+              new Map(
+                sources.map((source) => [
+                  source.id,
+                  { value: source.id, label: source.label },
+                ]),
+              ).values(),
+            ),
+          ]}
+        />
         <Textarea
           aria-label="Вопрос помощнику"
           placeholder="Вопрос по текущему этапу…"
           maxLength={3000}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          onKeyDown={(e) => {
-            if (
-              e.key === "Enter" &&
-              !e.shiftKey &&
-              !e.nativeEvent.isComposing
-            ) {
-              e.preventDefault();
+          onKeyDown={(e) =>
+            submitMessageOnEnter(e, () => {
               if (
                 question.trim() &&
                 !send.isPending &&
                 stage.status !== "locked"
               )
                 send.mutate();
-            }
-          }}
+            })
+          }
         />
         <div className="row-between">
-          <small className="muted">Enter — отправить</small>
+          <small className="muted">
+            Enter — отправить
+            <br />
+            Shift + Enter — новая строка
+          </small>
           <Button
             type="submit"
             className="icon-button"

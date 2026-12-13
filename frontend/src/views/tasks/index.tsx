@@ -20,6 +20,7 @@ import {
   Skeleton,
 } from "@/shared/ui";
 import { formatDate } from "@/shared/lib/utils";
+import { Select } from "@/shared/ui/select";
 export function TasksView() {
   const { data: user } = useSession(),
     query = useDashboard();
@@ -178,35 +179,32 @@ export function TasksView() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select
-            className="input filter-select"
-            aria-label="Статус задания"
+          <Select
+            className="filter-select"
+            label="Статус задания"
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="">Все статусы</option>
-            {["working", "in_review", "changes_requested", "completed"].map(
-              (s) => (
-                <option key={s} value={s}>
-                  {statusLabels[s]}
-                </option>
+            onValueChange={setStatus}
+            options={[
+              { value: "", label: "Все статусы" },
+              ...["working", "in_review", "changes_requested", "completed"].map(
+                (s) => ({ value: s, label: statusLabels[s] }),
               ),
-            )}
-          </select>
+            ]}
+          />
           {mentor && (
-            <select
-              className="input filter-select"
-              aria-label="Стажёр"
+            <Select
+              className="filter-select"
+              label="Стажёр"
               value={trainee}
-              onChange={(e) => setTrainee(e.target.value)}
-            >
-              <option value="">Все стажёры</option>
-              {data?.trainees?.map((t) => (
-                <option key={t.login} value={t.login}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
+              onValueChange={setTrainee}
+              options={[
+                { value: "", label: "Все стажёры" },
+                ...(data?.trainees ?? []).map((t) => ({
+                  value: t.login,
+                  label: t.name,
+                })),
+              ]}
+            />
           )}
         </div>
         {query.isPending ? (
