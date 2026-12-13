@@ -9,8 +9,8 @@
   }
 }
 .chat-composer .prompt-bar__input {
-  min-height: 52px;
-  max-height: 132px;
+  min-height: 22px;
+  max-height: 88px;
   padding: 0;
   border: 0;
   font-size: 13px;
@@ -119,6 +119,37 @@ html[data-theme-reveal]::view-transition-new(root) {
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   flex-shrink: 0;
+  padding: 12px;
+  gap: 6px;
+}
+.chat-composer .prompt-bar__field {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 36px;
+  grid-template-areas: "chips chips chips" "source input send";
+  align-items: center;
+  padding: 10px 12px;
+  gap: 8px;
+}
+.chat-composer .prompt-bar__chips {
+  grid-area: chips;
+}
+.chat-composer .prompt-bar__input {
+  grid-area: input;
+}
+.chat-composer .prompt-bar__bar {
+  display: contents;
+}
+.chat-composer .prompt-bar__source {
+  grid-area: source;
+}
+.chat-composer .prompt-bar__send {
+  grid-area: send;
+}
+.chat-composer .prompt-bar__context {
+  display: none;
+}
+.chat-composer .prompt-bar__hint {
+  margin-top: 6px;
 }
 .chat-composer > *,
 .chat-composer .textarea {
@@ -657,6 +688,12 @@ body,
 .assistant-panel[data-compact="true"] .chat-composer {
   padding: 12px;
   gap: 6px;
+}
+.assistant-panel[data-compact="true"] .prompt-bar__hint {
+  display: none;
+}
+.assistant-panel[data-compact="true"] .prompt-bar__input {
+  max-height: 44px;
 }
 .assistant-panel[data-compact="true"] .chat-welcome {
   padding-block: 12px;

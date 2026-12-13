@@ -193,9 +193,6 @@ export function AssistantChat({ task, stage }: { task: Task; stage: Stage }) {
             {errorMessage(send.error)} Вопрос сохранён в поле.
           </p>
         )}
-        <small className="chat-privacy">
-          Диалог виден только вам. Общие комментарии находятся в задании.
-        </small>
       </div>
     </section>
   );

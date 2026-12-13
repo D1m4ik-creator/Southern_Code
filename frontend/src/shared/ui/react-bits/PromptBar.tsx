@@ -36,7 +36,7 @@ export function PromptBar({
     const element = input.current;
     if (!element) return;
     element.style.height = "auto";
-    element.style.height = `${Math.min(132, element.scrollHeight)}px`;
+    element.style.height = `${Math.min(88, element.scrollHeight)}px`;
   }, [value]);
   const send = () => {
     if (value.trim() && !busy && !disabled) onSubmit();
@@ -75,7 +75,7 @@ export function PromptBar({
           ref={input}
           className="prompt-bar__input"
           aria-label="Вопрос помощнику"
-          rows={2}
+          rows={1}
           maxLength={3000}
           placeholder="Спросите по заданию…"
           value={value}

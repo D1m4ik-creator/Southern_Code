@@ -10,6 +10,11 @@ test("поле ввода агента видно без прокрутки ст
   await page.goto(`/tasks/${task.id}`);
   const panel = page.locator(".workspace-right .assistant-panel");
   await expect(panel).toBeVisible();
+  await panel.getByRole("combobox", { name: "Контекст вопроса" }).click();
+  await page.getByRole("option").last().click();
+  await panel
+    .getByRole("textbox")
+    .fill("Как обосновать выбор оборудования? ".repeat(12));
   for (const height of [900, 768, 650]) {
     await page.setViewportSize({ width: 1440, height });
     await expect
@@ -24,6 +29,11 @@ test("поле ввода агента видно без прокрутки ст
       ratio: 1,
     });
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const balance = await panel.evaluate((element) => {
+      const history = element.querySelector(".chat-messages")!;
+      return history.clientHeight / element.clientHeight;
+    });
+    expect(balance).toBeGreaterThan(0.4);
   }
   await page.screenshot({ path: "test-results/assistant-viewport.png" });
   await page.locator(".workspace-grid > :nth-child(2)").evaluate((element) => {
@@ -70,12 +80,7 @@ test("длинное название документа не растягива
   await panel.getByRole("combobox", { name: "Контекст вопроса" }).click();
   await page.getByRole("option", { name: source, exact: true }).click();
   const bounds = await panel.boundingBox();
-  for (const selector of [
-    ".prompt-bar",
-    "textarea",
-    ".prompt-bar__bar",
-    ".chat-privacy",
-  ]) {
+  for (const selector of [".prompt-bar", "textarea", ".prompt-bar__send"]) {
     const element = await panel
       .locator(`.chat-composer ${selector}`)
       .boundingBox();
