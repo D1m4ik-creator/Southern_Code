@@ -90,6 +90,7 @@ func New(cfg Config) http.Handler {
 	register("GET", "/dashboard", srv.dashboard)
 	register("GET", "/tasks/{task}", srv.task)
 	register("GET", "/tasks/{task}/export", srv.export)
+ register("POST", "/tasks/{task}/report", srv.report)
 	register("PUT", "/tasks/{task}/variant", srv.variant)
 	register("POST", "/tasks/{task}/files", srv.upload)
 	register("GET", "/tasks/{task}/files/{file}", srv.download)

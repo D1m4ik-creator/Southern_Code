@@ -3,10 +3,12 @@ module github.com/D1m4ik-creator/Southern_Code/backend
 go 1.27.5
 
 require (
+	github.com/go-pdf/fpdf v0.9.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	golang.org/x/crypto v0.61.0
+	golang.org/x/image v0.49.0
 	golang.org/x/time v0.15.0
 )
 
