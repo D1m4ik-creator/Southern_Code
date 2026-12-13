@@ -94,3 +94,11 @@ docker build --build-arg BACKEND_URL=http://api:8080 -t southern-code-frontend .
 ```
 
 Имя API и общую Docker-сеть задаёт существующее окружение развёртывания. Корневые compose-файлы и backend этот frontend не меняет.
+
+## Экран входа
+
+Композиция формы и WebGL-анимация Gradient Blinds перенесены из [Hackaton_Autumm_2026](https://github.com/D1m4ik-creator/Hackaton_Autumm_2026/tree/main/frontend) и адаптированы к палитре «Техно». Источник и лицензия компонента сохранены в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Анимация использует `ogl`, ограничивает плотность рендеринга до 1.5 и останавливается в скрытой вкладке. При `prefers-reduced-motion` остаётся статичный кадр, при отсутствии WebGL — CSS-фон. Ввод в форму не пересоздаёт WebGL-контекст. Вход использует текущий cookie-контракт Go API.
+
+Если dev-сервер уже запущен на порту 3000, браузерные тесты можно выполнить без второго экземпляра Next.js: `$env:E2E_PORT = "3000"; npm run test:e2e`. Тесты перехватывают API только в своём браузере.
