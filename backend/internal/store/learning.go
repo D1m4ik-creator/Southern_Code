@@ -32,7 +32,7 @@ func (s *Store) SavePlan(ctx context.Context, supervisor, trainee string, p ment
 	var query string
 	if p.Version == 0 {
 		query = `INSERT INTO learning_plans (mentor,trainee,goal,task_ids,version)
-  VALUES($1,$2,$3,$4,$5::bigint+1) ON CONFLICT DO NOTHING`
+  SELECT $1,$2,$3,$4,$5::bigint+1 FROM users WHERE login=$2 AND supervisor=$1 FOR SHARE ON CONFLICT DO NOTHING`
 	} else {
 		query = `UPDATE learning_plans SET goal=$3,task_ids=$4,version=version+1
   WHERE mentor=$1 AND trainee=$2 AND version=$5`

@@ -31,6 +31,8 @@ services:
       LISTEN_ADDR: ":8080"
       DATA_DIR: /data
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000}
+      ADMIN_LOGIN: ${ADMIN_LOGIN:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run scripts/init.ps1 first}
       MENTOR_PASSWORD: ${MENTOR_PASSWORD:?Missing mentor password}
       TRAINEE_PASSWORD: ${TRAINEE_PASSWORD:?Missing trainee password}
       JWT_ACCESS_KEY: ${JWT_ACCESS_KEY:?Run scripts/init.ps1 for JWT keys}

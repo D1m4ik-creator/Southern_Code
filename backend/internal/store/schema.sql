@@ -6,6 +6,13 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash bytea NOT NULL,
     CHECK ((role='mentor') = (supervisor IS NULL))
 );
+-- Upgrade installations created before administrator accounts.
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check,
+                  DROP CONSTRAINT IF EXISTS users_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin','mentor','trainee')),
+                  ADD CONSTRAINT users_check CHECK ((role='trainee') = (supervisor IS NOT NULL));
+CREATE UNIQUE INDEX IF NOT EXISTS users_one_admin ON users(role) WHERE role='admin';
+
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash bytea PRIMARY KEY,
     login text NOT NULL REFERENCES users(login),

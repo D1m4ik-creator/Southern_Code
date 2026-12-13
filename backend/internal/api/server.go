@@ -48,9 +48,20 @@ func New(cfg Config) http.Handler {
 	mux.HandleFunc("GET /healthz", srv.health)
 	mux.HandleFunc("POST /api/v1/auth/login", srv.login)
 	register := func(method, path string, h endpoint) {
-		mux.HandleFunc(method+" /api/v1"+path, srv.requireSession(h))
+		adminRoute := strings.HasPrefix(path, "/admin/")
+		shared := path == "/me" || strings.HasPrefix(path, "/auth/")
+		mux.HandleFunc(method+" /api/v1"+path, srv.requireSession(func(w http.ResponseWriter, r *http.Request, u mentor.User) error {
+			if !shared && (u.Role == mentor.Admin) != adminRoute {
+				return mentor.ErrForbidden
+			}
+			return h(w, r, u)
+		}))
 	}
 	register("GET", "/me", srv.me)
+	register("GET", "/admin/users", srv.accounts)
+	register("POST", "/admin/users", srv.addAccount)
+	register("PATCH", "/admin/users/{login}", srv.editAccount)
+	register("PUT", "/admin/trainees/{login}/mentor", srv.assignMentor)
 	if cfg.MCPEnabled || cfg.MCPToken != "" {
 		mux.Handle("/mcp", srv.connector())
 		register("POST", "/me/mcp-token", srv.rotateMCPToken)

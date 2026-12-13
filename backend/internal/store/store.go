@@ -46,6 +46,20 @@ func (s *Store) Close()                         { s.db.Close() }
 func (s *Store) Ping(ctx context.Context) error { return s.db.Ping(ctx) }
 
 func (s *Store) Init(ctx context.Context, mentorPassword, traineePassword string) error {
+	return s.initUsers(ctx, "", "", mentorPassword, traineePassword)
+}
+
+func (s *Store) InitWithAdmin(ctx context.Context, login, password, mentorPassword, traineePassword string) error {
+	if login == "" {
+		login = "admin"
+	}
+	if !mentor.ValidLogin(login) || login == "mentor" || login == "trainee" || !validPassword(password) {
+		return fmt.Errorf("проверьте ADMIN_LOGIN и ADMIN_PASSWORD (12–72 байта)")
+	}
+	return s.initUsers(ctx, login, password, mentorPassword, traineePassword)
+}
+
+func (s *Store) initUsers(ctx context.Context, login, password, mentorPassword, traineePassword string) error {
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return err
@@ -57,13 +71,26 @@ func (s *Store) Init(ctx context.Context, mentorPassword, traineePassword string
 	if _, err = tx.Exec(ctx, schema); err != nil {
 		return err
 	}
+	if login != "" {
+		var conflict bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM users WHERE (role='admin') <> (login=$1))", login).Scan(&conflict); err != nil {
+			return err
+		}
+		if conflict {
+			return fmt.Errorf("ADMIN_LOGIN занят или отличается от существующего администратора")
+		}
+	}
 	for _, seed := range []struct {
 		login, name, role, password string
 		mentor                      any
 	}{
 		{"mentor", "Наставник", mentor.Mentor, mentorPassword, nil},
 		{"trainee", "Начинающий технолог", mentor.Trainee, traineePassword, "mentor"},
+		{login, "Администратор", mentor.Admin, password, nil},
 	} {
+		if seed.login == "" {
+			continue
+		}
 		if len(seed.password) < 12 || len(seed.password) > 72 {
 			return fmt.Errorf("для %s нужен пароль длиной 12–72 байта", seed.login)
 		}
@@ -80,7 +107,7 @@ func (s *Store) Init(ctx context.Context, mentorPassword, traineePassword string
 			return err
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO users(login,display_name,role,supervisor,password_hash)
-            VALUES($1,$2,$3,$4,$5) ON CONFLICT(login) DO UPDATE SET password_hash=EXCLUDED.password_hash`,
+            VALUES($1,$2,$3,$4,$5) ON CONFLICT(login) DO UPDATE SET password_hash=EXCLUDED.password_hash WHERE users.role=EXCLUDED.role`,
 			seed.login, seed.name, seed.role, seed.mentor, hash)
 		if err != nil {
 			return err
@@ -108,7 +135,7 @@ func (s *Store) Authenticate(ctx context.Context, login, password string) (mento
 	return u, nil
 }
 
-// CreateMentor is only exposed through the local server administration command.
+// CreateMentor creates an account without replacing an existing login.
 func (s *Store) CreateMentor(ctx context.Context, login, name, password string) error {
 	name = strings.TrimSpace(name)
 	if !mentor.ValidLogin(login) || name == "" || !mentor.ValidText(name, 100) || len(password) < 12 || len(password) > 72 || strings.TrimSpace(password) == "" {
@@ -158,7 +185,7 @@ func (s *Store) Trainee(ctx context.Context, supervisor, login string) (mentor.U
 }
 
 func (s *Store) Create(ctx context.Context, t *mentor.Task) error {
-	result, err := s.db.Exec(ctx, `INSERT INTO tasks(id,mentor,trainee,version,updated_at,body) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING`,
+	result, err := s.db.Exec(ctx, `INSERT INTO tasks(id,mentor,trainee,version,updated_at,body) SELECT $1,$2,$3,$4,$5,$6 FROM users WHERE login=$3 AND supervisor=$2 FOR SHARE ON CONFLICT(id) DO NOTHING`,
 		t.ID, t.Mentor.Login, t.Trainee.Login, t.Version, t.UpdatedAt, t)
 	if err == nil && result.RowsAffected() == 0 {
 		return mentor.ErrConflict
