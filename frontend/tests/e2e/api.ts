@@ -10,6 +10,11 @@ export const trainee: User = {
   name: "Алексей Смирнов",
   role: "trainee",
 };
+export const admin: User = {
+  login: "admin",
+  name: "Администратор",
+  role: "admin",
+};
 const id = "0123456789abcdef0123456789abcdef";
 export function makeTask(): Task {
   return {
@@ -109,14 +114,19 @@ export type RequestLog = {
 export async function mockApi(
   page: Page,
   options: {
-    role?: "mentor" | "trainee";
+    role?: "admin" | "mentor" | "trainee";
     task?: Task;
     authenticated?: boolean;
     conflictOnce?: boolean;
   } = {},
 ) {
   let task = options.task ?? makeTask();
-  let user = options.role === "mentor" ? mentor : trainee;
+  let user =
+    options.role === "admin"
+      ? admin
+      : options.role === "mentor"
+        ? mentor
+        : trainee;
   let authenticated = options.authenticated ?? true;
   let conflict = options.conflictOnce ?? false;
   const requests: RequestLog[] = [];
@@ -144,7 +154,12 @@ export async function mockApi(
     });
     if (path === "/auth/login") {
       authenticated = true;
-      user = body?.login === "mentor" ? mentor : trainee;
+      user =
+        body?.login === "admin"
+          ? admin
+          : body?.login === "mentor"
+            ? mentor
+            : trainee;
       return respond(route, {
         user,
         session_id: id,
