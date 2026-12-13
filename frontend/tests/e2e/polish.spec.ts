@@ -39,7 +39,7 @@ test("фильтр статусов доступен с клавиатуры, х
   await expect(primary).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(page.locator(".sidebar .theme-control__thumb")).toHaveCSS(
     "transform",
-    "matrix(1, 0, 0, 1, 20, 0)",
+    "matrix(1, 0, 0, 1, 22, 0)",
   );
   await filter.click();
   await page.screenshot({

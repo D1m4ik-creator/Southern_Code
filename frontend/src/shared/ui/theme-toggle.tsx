@@ -12,10 +12,9 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >
       <span className="theme-control__track" aria-hidden="true">
-        <span className="theme-control__thumb">
-          <Sun className="theme-control__sun" size={14} />
-          <Moon className="theme-control__moon" size={14} />
-        </span>
+        <Moon className="theme-control__moon" size={12} />
+        <Sun className="theme-control__sun" size={12} />
+        <span className="theme-control__thumb" />
       </span>
       {!compact && <span>Сменить тему</span>}
     </button>

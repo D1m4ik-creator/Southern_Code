@@ -41,14 +41,14 @@ test("цвета и бегунок проходят промежуточные �
         frame.background !== "rgb(17, 18, 20)",
     ),
   ).toBe(true);
-  expect(frames.some((frame) => frame.offset > 0 && frame.offset < 20)).toBe(
+  expect(frames.some((frame) => frame.offset > 0 && frame.offset < 22)).toBe(
     true,
   );
   await expect(page.locator("html")).toHaveCSS(
     "background-color",
     "rgb(17, 18, 20)",
   );
-  await expect(thumb).toHaveCSS("transform", "matrix(1, 0, 0, 1, 20, 0)");
+  await expect(thumb).toHaveCSS("transform", "matrix(1, 0, 0, 1, 22, 0)");
   await page.getByRole("button", { name: "Сменить тему", exact: true }).click();
   await expect(page.locator("html")).toHaveCSS(
     "background-color",
