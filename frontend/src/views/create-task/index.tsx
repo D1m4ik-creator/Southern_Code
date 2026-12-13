@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Check, ChevronLeft, Plus, Sparkles, Trash2 } from "lucide-react";
@@ -12,6 +12,7 @@ import { useSession } from "@/entities/user";
 import { taskKey } from "@/entities/task";
 import { api, errorMessage, json } from "@/shared/api/client";
 import type { Schema, Task } from "@/shared/api/types";
+import { Select } from "@/shared/ui/select";
 import {
   Button,
   Card,
@@ -173,42 +174,62 @@ export function CreateTaskView() {
             />
           </Field>
           <div className="two-columns">
-            <Field
-              label="Стажёр *"
-              htmlFor="task-trainee"
-              error={form.formState.errors.trainee?.message}
-            >
-              <select
-                id="task-trainee"
-                className="input"
-                {...form.register("trainee")}
-              >
-                <option value="">Выберите стажёра</option>
-                {trainees.data?.map((t) => (
-                  <option key={t.login} value={t.login}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field
-              label="Шаблон задания *"
-              htmlFor="task-template"
-              error={form.formState.errors.template_id?.message}
-            >
-              <select
-                id="task-template"
-                className="input"
-                {...form.register("template_id")}
-              >
-                <option value="">Выберите шаблон</option>
-                {templates.data?.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <Controller
+              control={form.control}
+              name="trainee"
+              render={({ field, fieldState }) => (
+                <Field
+                  label="Стажёр *"
+                  htmlFor="task-trainee"
+                  error={fieldState.error?.message}
+                >
+                  <Select
+                    id="task-trainee"
+                    label="Стажёр"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={[
+                      { value: "", label: "Выберите стажёра" },
+                      ...(trainees.data ?? []).map((t) => ({
+                        value: t.login,
+                        label: t.name,
+                      })),
+                    ]}
+                  />
+                </Field>
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="template_id"
+              render={({ field, fieldState }) => (
+                <Field
+                  label="Шаблон задания *"
+                  htmlFor="task-template"
+                  error={fieldState.error?.message}
+                >
+                  <Select
+                    id="task-template"
+                    label="Шаблон задания"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={[
+                      { value: "", label: "Выберите шаблон" },
+                      ...(templates.data ?? []).map((t) => ({
+                        value: t.id,
+                        label: t.name,
+                      })),
+                    ]}
+                  />
+                </Field>
+              )}
+            />
           </div>
           {!trainees.data?.length && (
             <div className="notice notice--amber">

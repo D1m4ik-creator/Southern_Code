@@ -40,6 +40,7 @@ import {
   Textarea,
 } from "@/shared/ui";
 import { DocumentButton } from "@/shared/ui/document-button";
+import { Select } from "@/shared/ui/select";
 import { formatDate, initials } from "@/shared/lib/utils";
 
 function Sources({ task, stage }: { task: Task; stage: Stage }) {
@@ -420,16 +421,18 @@ export function TaskDetailsView({ id }: { id: string }) {
                         : "Исполнение требует подтверждения наставником."}
                     </p>
                     <Field label="Исполнение">
-                      <select
-                        className="input"
+                      <Select
+                        label="Исполнение"
                         value={variant || task.confirmed_variant || ""}
-                        onChange={(e) => setVariant(e.target.value)}
-                      >
-                        <option value="">Выберите исполнение</option>
-                        {task.context.variants!.map((v) => (
-                          <option key={v}>{v}</option>
-                        ))}
-                      </select>
+                        onValueChange={setVariant}
+                        options={[
+                          { value: "", label: "Выберите исполнение" },
+                          ...task.context.variants!.map((v) => ({
+                            value: v,
+                            label: v,
+                          })),
+                        ]}
+                      />
                     </Field>
                     <Field label="Основание подтверждения">
                       <Textarea

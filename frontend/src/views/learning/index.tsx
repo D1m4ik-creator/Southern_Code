@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/shared/ui/select";
 import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -273,18 +274,17 @@ export function LearningView() {
       {mentor && (
         <div className="trainee-selector">
           <GraduationCap size={20} />
-          <select
-            className="input"
-            aria-label="Профиль стажёра"
+          <Select
+            label="Профиль стажёра"
             value={active ?? ""}
-            onChange={(e) => setSelected(e.target.value)}
-          >
-            {trainees.data?.map((t) => (
-              <option key={t.login} value={t.login}>
-                {t.name}
-              </option>
-            ))}
-          </select>
+            onValueChange={setSelected}
+            options={
+              trainees.data?.length
+                ? trainees.data.map((t) => ({ value: t.login, label: t.name }))
+                : [{ value: "", label: "Стажёров пока нет" }]
+            }
+            disabled={!trainees.data?.length}
+          />
         </div>
       )}
       {trainees.isError ? (
