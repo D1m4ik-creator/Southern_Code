@@ -1,13 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useTheme } from "next-themes";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, Moon, Sun } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useSession, sessionKey } from "@/entities/user";
 import {
   api,
@@ -20,6 +19,8 @@ import { safeNext } from "@/shared/lib/utils";
 import { Button, Field, Input } from "@/shared/ui";
 import { GradientBlinds } from "@/shared/ui/gradient-blinds";
 import "./auth.css";
+import { Brand } from "@/shared/ui/brand";
+import { ThemeToggle } from "@/shared/ui/theme-toggle";
 
 const GRADIENT_COLORS = ["#101214", "#00a442", "#b0f2c8"];
 const schema = z.object({
@@ -34,7 +35,6 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 export function LoginView() {
   const [showPassword, setShowPassword] = useState(false);
-  const { resolvedTheme, setTheme } = useTheme();
   const router = useRouter(),
     params = useSearchParams(),
     client = useQueryClient();
@@ -63,7 +63,7 @@ export function LoginView() {
   }
   return (
     <main className="auth-layout">
-      <aside className="auth-visual" aria-label="Техно — Гидропривод">
+      <aside className="auth-visual" aria-label="Southern Code — Гидропривод">
         <div className="auth-visual__bg" aria-hidden="true">
           <GradientBlinds
             gradientColors={GRADIENT_COLORS}
@@ -82,34 +82,28 @@ export function LoginView() {
         <Link
           className="brand auth-visual__brand"
           href="/login"
-          aria-label="Техно — страница входа"
+          aria-label="Southern Code — страница входа"
         >
-          <span className="brand-mark">Т</span>
-          <span>
-            <strong>Техно</strong>
-            <small>Гидропривод</small>
-          </span>
+          <Brand />
         </Link>
         <div className="auth-visual__footer">
           <p className="auth-visual__quote">
             От чертежа — к самостоятельному решению.
           </p>
-          <p className="auth-visual__wordmark">Техно</p>
+          <p className="auth-visual__wordmark auth-visual__wordmark--southern">
+            Southern
+            <br />
+            Code
+          </p>
           <span className="auth-visual__caption">
             Платформа наставничества · Гидропривод
           </span>
         </div>
       </aside>
       <section className="auth-panel" aria-labelledby="auth-title">
-        <button
-          className="auth-theme-toggle"
-          type="button"
-          aria-label="Сменить тему"
-          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-        >
-          <Sun className="auth-theme-toggle__sun" size={18} />
-          <Moon className="auth-theme-toggle__moon" size={18} />
-        </button>
+        <div className="auth-theme-control">
+          <ThemeToggle compact />
+        </div>
         <div className="auth-card">
           <h1 id="auth-title" className="auth-card__title">
             С возвращением
@@ -178,7 +172,7 @@ export function LoginView() {
             Учётную запись выдаёт наставник или администратор платформы.
           </p>
         </div>
-        <span className="auth-panel__footer">Southern Code · Техно</span>
+        <span className="auth-panel__footer">Southern Code · Гидропривод</span>
       </section>
     </main>
   );

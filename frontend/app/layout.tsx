@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import { Providers } from "@/app/providers";
 import "@/app/styles/globals.css";
+import "@/app/styles/polish.css";
 
 export const metadata: Metadata = {
-  title: { default: "Техно — Гидропривод", template: "%s · Техно" },
+  title: {
+    default: "Southern Code — Гидропривод",
+    template: "%s · Southern Code",
+  },
   description:
     "Рабочее пространство стажёра и наставника. От чертежа к самостоятельному решению.",
   robots: { index: false, follow: false },

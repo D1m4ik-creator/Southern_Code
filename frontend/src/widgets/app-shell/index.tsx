@@ -3,7 +3,6 @@ import { NavigationLink as Link } from "@/shared/ui/navigation-link";
 import { runNavigationGuards } from "@/shared/lib/navigation-guards";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useTheme } from "next-themes";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
@@ -15,9 +14,8 @@ import {
   LogOut,
   Menu,
   MessageSquare,
-  Moon,
   Settings,
-  Sun,
+  Sparkles,
   Users,
 } from "lucide-react";
 import { useSession, sessionKey } from "@/entities/user";
@@ -30,12 +28,13 @@ import {
 import { initials, cn } from "@/shared/lib/utils";
 import { Button, ErrorState, Modal, Spinner } from "@/shared/ui";
 import { toast } from "sonner";
+import { Brand } from "@/shared/ui/brand";
+import { ThemeToggle } from "@/shared/ui/theme-toggle";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const session = useSession();
   const router = useRouter();
   const pathname = usePathname();
-  const { resolvedTheme, setTheme } = useTheme();
   const client = useQueryClient();
   const [mobile, setMobile] = useState(false);
   const [logoutBusy, setLogoutBusy] = useState(false);
@@ -81,6 +80,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/library", title: "Документы завода", icon: Boxes },
     { href: "/knowledge", title: "База знаний", icon: BookOpen },
     { href: "/messages", title: "Сообщения", icon: MessageSquare },
+    { href: "/assistant", title: "ИИ-помощник", icon: Sparkles },
     {
       href: "/learning",
       title: mentor ? "Стажёры и обучение" : "Моё обучение",
@@ -100,11 +100,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navigation = (
     <>
       <Link href="/tasks" className="brand" onClick={() => setMobile(false)}>
-        <span className="brand-mark">Т</span>
-        <span>
-          <strong>Техно</strong>
-          <small>Гидропривод</small>
-        </span>
+        <Brand />
       </Link>
       <nav className="sidebar-nav" aria-label="Основная навигация">
         {links.map(({ href, title, icon: Icon }) => (
@@ -135,14 +131,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               : "Черновик — автоматически. Отправленная версия — в истории этапа."}
           </p>
         </div>
-        <Button
-          variant="ghost"
-          className="theme-toggle"
-          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-        >
-          {resolvedTheme === "dark" ? <Moon size={16} /> : <Sun size={16} />}
-          <span>Сменить тему</span>
-        </Button>
+        <ThemeToggle />
         <Link href="/settings" className="profile">
           <span className="avatar">{initials(user.name)}</span>
           <span>
@@ -178,7 +167,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <Menu size={21} />
         </Button>
-        <span className="mobile-brand">Техно</span>
+        <span className="mobile-brand">Southern Code</span>
         <span className="avatar avatar--small">{initials(user.name)}</span>
       </header>
       <Modal open={mobile} onOpenChange={setMobile} title="Навигация">
