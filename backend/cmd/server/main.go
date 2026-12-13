@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -22,7 +23,16 @@ import (
 
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "check readiness on the local port and exit")
+	createMentor := flag.String("create-mentor", "", "create a mentor account (login), reading the password from stdin")
+	displayName := flag.String("name", "", "display name for -create-mentor")
 	flag.Parse()
+	if *createMentor != "" || *displayName != "" {
+		if err := provisionMentor(*createMentor, *displayName); err != nil {
+			slog.Error("cannot create mentor", "reason", err)
+			os.Exit(1)
+		}
+		return
+	}
 	addr := os.Getenv("LISTEN_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:18080"
@@ -44,6 +54,25 @@ func main() {
 		slog.Error("server stopped", "reason", err)
 		os.Exit(1)
 	}
+}
+
+func provisionMentor(login, name string) error {
+	raw, err := io.ReadAll(io.LimitReader(os.Stdin, 75))
+	if err != nil || len(raw) >= 75 {
+		return errors.New("expected a password of 12–72 bytes on stdin")
+	}
+	password := strings.TrimSuffix(strings.TrimSuffix(string(raw), "\n"), "\r")
+	if strings.ContainsAny(password, "\r\n") {
+		return errors.New("expected one line on stdin")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	db, err := store.Open(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	return db.CreateMentor(ctx, login, name, password)
 }
 
 func run(addr string) error {
@@ -95,7 +124,8 @@ func run(addr string) error {
 	if specPath == "" {
 		specPath = "../docs/openapi.yaml"
 	}
-	handler := api.New(api.Config{Store: db, Assistant: engine, DataDir: dataDir, MCPToken: token, Origins: origins, OpenAPIPath: specPath})
+	mcpEnabled := token != "" || strings.EqualFold(os.Getenv("MCP_ENABLED"), "true")
+	handler := api.New(api.Config{Store: db, Assistant: engine, DataDir: dataDir, MCPToken: token, MCPEnabled: mcpEnabled, Origins: origins, OpenAPIPath: specPath})
 	server := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 120 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32768}
 	listener, err := net.Listen("tcp", addr)
@@ -104,7 +134,7 @@ func run(addr string) error {
 	}
 	stopped := make(chan error, 1)
 	go func() { stopped <- server.Serve(listener) }()
-	slog.Info("Southern Code", "address", addr, "assistant", engine.Mode(), "mcp", token != "", "catalog", library.Stats())
+	slog.Info("Southern Code", "address", addr, "assistant", engine.Mode(), "mcp", mcpEnabled, "catalog", library.Stats())
 	select {
 	case err := <-stopped:
 		if errors.Is(err, http.ErrServerClosed) {

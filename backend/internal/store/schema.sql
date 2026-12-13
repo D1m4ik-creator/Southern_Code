@@ -74,3 +74,26 @@ CREATE TABLE IF NOT EXISTS knowledge_articles (
     body jsonb NOT NULL
 );
 CREATE INDEX IF NOT EXISTS knowledge_articles_mentor ON knowledge_articles(mentor,updated_at DESC,id);
+
+-- Personal MCP credentials are independent from browser sessions. Only their
+-- SHA-256 digest is persisted, with at most one current credential per mentor.
+CREATE TABLE IF NOT EXISTS mcp_tokens (
+    login text PRIMARY KEY REFERENCES users(login) ON DELETE CASCADE,
+    token_hash bytea NOT NULL UNIQUE CHECK (octet_length(token_hash) = 32),
+    expires_at timestamptz NOT NULL
+);
+
+CREATE OR REPLACE FUNCTION revoke_changed_user_mcp_token() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.password_hash IS DISTINCT FROM OLD.password_hash
+       OR NEW.role IS DISTINCT FROM OLD.role THEN
+        DELETE FROM mcp_tokens WHERE login = NEW.login;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS users_revoke_mcp_token ON users;
+CREATE TRIGGER users_revoke_mcp_token
+AFTER UPDATE OF password_hash, role ON users
+FOR EACH ROW EXECUTE FUNCTION revoke_changed_user_mcp_token();

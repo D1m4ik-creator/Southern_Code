@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,6 +26,7 @@ type Config struct {
 	Assistant   assistant.Engine
 	DataDir     string
 	MCPToken    string
+	MCPEnabled  bool
 	Origins     []string
 }
 
@@ -46,13 +46,15 @@ func New(cfg Config) http.Handler {
 	}
 	mux.HandleFunc("GET /healthz", srv.health)
 	mux.HandleFunc("POST /api/v1/auth/login", srv.login)
-	if cfg.MCPToken != "" {
-		mux.Handle("/mcp", srv.connector())
-	}
 	register := func(method, path string, h endpoint) {
 		mux.HandleFunc(method+" /api/v1"+path, srv.requireSession(h))
 	}
 	register("GET", "/me", srv.me)
+	if cfg.MCPEnabled || cfg.MCPToken != "" {
+		mux.Handle("/mcp", srv.connector())
+		register("POST", "/me/mcp-token", srv.rotateMCPToken)
+	}
+	register("POST", "/me/mcp-token/revoke", srv.revokeMCPToken)
 	register("POST", "/auth/logout", srv.logout)
 	register("GET", "/trainees", srv.trainees)
 	register("POST", "/trainees", srv.createTrainee)
@@ -247,7 +249,7 @@ func (srv *server) login(w http.ResponseWriter, r *http.Request) {
 		handleError(w, err)
 		return
 	}
-	if !validLogin.MatchString(in.Login) || len(in.Password) > 72 {
+	if !mentor.ValidLogin(in.Login) || len(in.Password) > 72 {
 		handleError(w, workflow.ErrLogin)
 		return
 	}
@@ -270,8 +272,6 @@ func (srv *server) logout(w http.ResponseWriter, r *http.Request, u mentor.User)
 	w.WriteHeader(204)
 	return nil
 }
-
-var validLogin = regexp.MustCompile(`^[a-z][a-z0-9._-]{2,39}$`)
 
 func (srv *server) trainees(w http.ResponseWriter, r *http.Request, u mentor.User) error {
 	if u.Role != mentor.Mentor {
@@ -297,7 +297,7 @@ func (srv *server) createTrainee(w http.ResponseWriter, r *http.Request, u mento
 		return err
 	}
 	in.Name = strings.TrimSpace(in.Name)
-	if !validLogin.MatchString(in.Login) || in.Name == "" || !mentor.ValidText(in.Name, 100) || len(in.Password) < 12 || len(in.Password) > 72 || strings.TrimSpace(in.Password) == "" {
+	if !mentor.ValidLogin(in.Login) || in.Name == "" || !mentor.ValidText(in.Name, 100) || len(in.Password) < 12 || len(in.Password) > 72 || strings.TrimSpace(in.Password) == "" {
 		return mentor.Invalid("укажите логин из 3–40 латинских символов, имя до 100 символов и пароль 12–72 байта")
 	}
 	trainee := mentor.User{Login: in.Login, Name: in.Name, Role: mentor.Trainee}

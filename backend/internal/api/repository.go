@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"time"
 
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/mentor"
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/workflow"
@@ -14,6 +15,9 @@ type Repository interface {
 	Login(context.Context, string, string) (workflow.Session, error)
 	SessionUser(context.Context, string) (mentor.User, error)
 	Logout(context.Context, string) error
+	RotateMCPToken(context.Context, string, time.Time) (string, error)
+	RevokeMCPToken(context.Context, string) error
+	MCPUser(context.Context, string) (mentor.User, error)
 	CreateTrainee(context.Context, string, mentor.User, string) error
 	Trainees(context.Context, string) ([]mentor.User, error)
 	Trainee(context.Context, string, string) (mentor.User, error)

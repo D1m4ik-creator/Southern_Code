@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Платформа наставничества — REST API
-  version: 1.1.0
+  version: 1.2.0
   description: 'Контракт текущего Go backend для разработки фронтенда.
 
 
@@ -24,7 +24,8 @@ info:
     сохраняются с заданием.
 
 
-    MCP-коннектор /mcp описан отдельно в [mcp.md](mcp.md); его авторизация отличается от сеансовой авторизации REST.
+    Для GigaCowork выпустите личный токен наставника через POST /api/v1/me/mcp-token.
+    Он действует только на /mcp. В Swagger используйте обычный токен сеанса.
 
 
     Все ответы получают Cache-Control: no-store и X-Content-Type-Options: nosniff. Разрешённые Origin задаёт сервер:
@@ -104,6 +105,51 @@ paths:
                 $ref: '#/components/schemas/User'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/me/mcp-token:
+    post:
+      operationId: rotateMcpToken
+      tags: [GigaCowork]
+      summary: Выпустить или заменить персональный ключ MCP
+      description: >-
+        Только наставник с обычной REST-сессией. Запрос без тела. Старый личный ключ перестаёт
+        работать сразу. Сохраните новый ключ в поле «Токен доступа» личного подключения GigaCowork.
+        Не передавайте ключ в чат. При отключённом MCP маршрут недоступен.
+      responses:
+        '201':
+          description: Ключ показывается один раз и действует 30 дней.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpCredential'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Сервер запущен без MCP.
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/me/mcp-token/revoke:
+    post:
+      operationId: revokeMcpToken
+      tags: [GigaCowork]
+      summary: Отозвать свой персональный ключ MCP
+      description: >-
+        Только наставник. Запрос без тела. Повторный отзыв допустим. Демонстрационный
+        MCP_TOKEN отключается отдельно в конфигурации сервера.
+      responses:
+        '204':
+          description: Активных персональных ключей у текущего наставника нет.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/Internal'
   /api/v1/auth/logout:
@@ -1426,6 +1472,15 @@ components:
             type: string
             format: binary
   schemas:
+    McpCredential:
+      type: object
+      required: [token, expires_at]
+      properties:
+        token:
+          type: string
+          pattern: '^sc_mcp_[a-f0-9]{64}$'
+          description: Секрет для Bearer-аутентификации на /mcp.
+        expires_at: {type: string, format: date-time}
     LearningPlan:
       type: object
       required: [version, goal, task_ids]

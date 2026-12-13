@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -30,6 +31,10 @@ var (
 	ErrState     = errors.New("действие недоступно на этом этапе")
 	ErrInvalid   = errors.New("проверьте входные данные")
 )
+
+var loginPattern = regexp.MustCompile(`^[a-z][a-z0-9._-]{2,39}$`)
+
+func ValidLogin(login string) bool { return loginPattern.MatchString(login) }
 
 func ID() string {
 	var b [16]byte

@@ -11,31 +11,22 @@ import (
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/workflow"
 )
 
+type assignmentInput struct {
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
+	Trainee     string `json:"trainee"`
+	Template    string `json:"template_id"`
+}
+
 func (srv *server) createTask(w http.ResponseWriter, r *http.Request, u mentor.User) error {
 	if u.Role != mentor.Mentor {
 		return mentor.ErrForbidden
 	}
-	var in struct {
-		Title       string `json:"title"`
-		Description string `json:"description"`
-		Trainee     string `json:"trainee"`
-		Template    string `json:"template_id"`
-	}
+	var in assignmentInput
 	if err := decode(r, &in); err != nil {
 		return err
 	}
-	if !validLogin.MatchString(in.Trainee) || !mentor.ValidText(in.Template, 64) {
-		return mentor.ErrInvalid
-	}
-	trainee, err := srv.Store.Trainee(r.Context(), u.Login, in.Trainee)
-	if err != nil {
-		return err
-	}
-	tpl, err := srv.Store.Template(r.Context(), u.Login, in.Template)
-	if err != nil {
-		return err
-	}
-	t, err := mentor.NewTask(in.Title, in.Description, tpl, u, trainee, now())
+	t, err := srv.buildTask(r.Context(), u, in)
 	if err != nil {
 		return err
 	}
@@ -44,6 +35,24 @@ func (srv *server) createTask(w http.ResponseWriter, r *http.Request, u mentor.U
 	}
 	respond(w, 201, t)
 	return nil
+}
+
+func (srv *server) buildTask(ctx context.Context, u mentor.User, in assignmentInput) (*mentor.Task, error) {
+	if u.Role != mentor.Mentor {
+		return nil, mentor.ErrForbidden
+	}
+	if !mentor.ValidLogin(in.Trainee) || !mentor.ValidText(in.Template, 64) {
+		return nil, mentor.ErrInvalid
+	}
+	trainee, err := srv.Store.Trainee(ctx, u.Login, in.Trainee)
+	if err != nil {
+		return nil, err
+	}
+	tpl, err := srv.Store.Template(ctx, u.Login, in.Template)
+	if err != nil {
+		return nil, err
+	}
+	return mentor.NewTask(in.Title, in.Description, tpl, u, trainee, now())
 }
 
 func (srv *server) tasks(w http.ResponseWriter, r *http.Request, u mentor.User) error {

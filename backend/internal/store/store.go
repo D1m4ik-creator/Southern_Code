@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/mentor"
@@ -133,6 +134,23 @@ func (s *Store) Logout(ctx context.Context, token string) error {
 	return err
 }
 
+// CreateMentor is only exposed through the local server administration command.
+func (s *Store) CreateMentor(ctx context.Context, login, name, password string) error {
+	name = strings.TrimSpace(name)
+	if !mentor.ValidLogin(login) || name == "" || !mentor.ValidText(name, 100) || len(password) < 12 || len(password) > 72 || strings.TrimSpace(password) == "" {
+		return mentor.Invalid("нужны логин из 3–40 символов, имя до 100 символов и пароль 12–72 байта")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	result, err := s.db.Exec(ctx, "INSERT INTO users(login,display_name,role,password_hash) VALUES($1,$2,'mentor',$3) ON CONFLICT(login) DO NOTHING", login, name, hash)
+	if err == nil && result.RowsAffected() == 0 {
+		return workflow.ErrLoginTaken
+	}
+	return err
+}
+
 func (s *Store) CreateTrainee(ctx context.Context, supervisor string, u mentor.User, password string) error {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
@@ -166,8 +184,11 @@ func (s *Store) Trainee(ctx context.Context, supervisor, login string) (mentor.U
 }
 
 func (s *Store) Create(ctx context.Context, t *mentor.Task) error {
-	_, err := s.db.Exec(ctx, `INSERT INTO tasks(id,mentor,trainee,version,updated_at,body) VALUES($1,$2,$3,$4,$5,$6)`,
+	result, err := s.db.Exec(ctx, `INSERT INTO tasks(id,mentor,trainee,version,updated_at,body) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING`,
 		t.ID, t.Mentor.Login, t.Trainee.Login, t.Version, t.UpdatedAt, t)
+	if err == nil && result.RowsAffected() == 0 {
+		return mentor.ErrConflict
+	}
 	return err
 }
 

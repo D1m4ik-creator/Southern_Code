@@ -16,9 +16,16 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// The connector has its own credential, scoped to the seeded mentor's group.
-// It can propose comments. Only a separate, authenticated HTTP review publishes them.
-const connectorLogin = "mentor"
+// The authenticated HTTP request determines the group, never the tool arguments.
+type connectorKey struct{}
+type connectorIdentity struct {
+	actor  mentor.User
+	legacy bool
+}
+
+func connectorActor(ctx context.Context) mentor.User {
+	return ctx.Value(connectorKey{}).(connectorIdentity).actor
+}
 
 type taskInput struct {
 	TaskID string `json:"task_id" jsonschema:"Идентификатор задания из get_progress"`
@@ -38,19 +45,19 @@ type searchInput struct {
 	Query string `json:"query" jsonschema:"Модель, обозначение или ключевые слова"`
 }
 
-func (srv *server) connector() http.Handler {
-	server := mcp.NewServer(&mcp.Implementation{Name: "southern-code", Version: "1.0.0"}, nil)
+func (srv *server) connectorServer(personal bool) *mcp.Server {
+	server := mcp.NewServer(&mcp.Implementation{Name: "southern-code", Version: "1.1.0"}, nil)
 	addTool(server, "get_progress", "Прогресс стажёров, очередь на проверку и запросы помощи.", true,
 		func(ctx context.Context, _ struct{}) (any, error) {
-			return srv.progress(ctx, mentor.User{Login: connectorLogin, Role: mentor.Mentor})
+			return srv.progress(ctx, connectorActor(ctx))
 		})
 	addTool(server, "get_task", "Задание, инструкции, исходные требования, журнал обсуждения и версии работ.", true,
 		func(ctx context.Context, in taskInput) (any, error) {
-			return srv.Store.Task(ctx, connectorLogin, in.TaskID)
+			return srv.Store.Task(ctx, connectorActor(ctx).Login, in.TaskID)
 		})
 	addTool(server, "get_submission", "Присланные версии этапа с проверками и решениями наставника.", true,
 		func(ctx context.Context, in stepInput) (any, error) {
-			task, err := srv.Store.Task(ctx, connectorLogin, in.TaskID)
+			task, err := srv.Store.Task(ctx, connectorActor(ctx).Login, in.TaskID)
 			if err != nil {
 				return nil, err
 			}
@@ -77,7 +84,7 @@ func (srv *server) connector() http.Handler {
 	}
 	mcp.AddTool(server, tool("get_drawing", "Карточка источников задания и доступное изображение технических требований.", true),
 		func(ctx context.Context, _ *mcp.CallToolRequest, in taskInput) (*mcp.CallToolResult, any, error) {
-			task, err := srv.Store.Task(ctx, connectorLogin, in.TaskID)
+			task, err := srv.Store.Task(ctx, connectorActor(ctx).Login, in.TaskID)
 			if err != nil {
 				return nil, nil, publicError(err)
 			}
@@ -102,7 +109,7 @@ func (srv *server) connector() http.Handler {
 			TaskID string `json:"task_id"`
 			FileID string `json:"file_id"`
 		}) (*mcp.CallToolResult, any, error) {
-			task, err := srv.Store.Task(ctx, connectorLogin, in.TaskID)
+			task, err := srv.Store.Task(ctx, connectorActor(ctx).Login, in.TaskID)
 			if err != nil {
 				return nil, nil, publicError(err)
 			}
@@ -135,7 +142,7 @@ func (srv *server) connector() http.Handler {
 	addTool(server, "save_feedback", "Сохранить закрытый черновик замечаний по последней версии. Публикацию и решение выполняет наставник в приложении.", false,
 		func(ctx context.Context, in feedbackInput) (any, error) {
 			flow := workflow.Service{Tasks: srv.Store}
-			actor := mentor.User{Login: connectorLogin, Role: mentor.Mentor}
+			actor := connectorActor(ctx)
 			task, err := flow.EditStage(ctx, actor, mentor.Mentor, in.TaskID, in.StageID, in.Version,
 				func(_ *mentor.Task, stage *mentor.Stage) error { return stage.Suggest(in.SubmissionID, in.Text) })
 			if err != nil {
@@ -143,17 +150,49 @@ func (srv *server) connector() http.Handler {
 			}
 			return map[string]any{"status": "draft", "version": task.Version}, nil
 		})
-	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
-		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: 256 << 10, PropagateRequestCancellation: true})
-	protected := http.NewCrossOriginProtection().Handler(handler)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if subtle.ConstantTimeCompare([]byte(bearer(r)), []byte(srv.MCPToken)) != 1 {
+	if personal {
+		srv.registerLearningTools(server)
+		srv.registerAssignmentTools(server)
+	}
+	return server
+}
+
+func (srv *server) connector() http.Handler {
+	personal := srv.connectorServer(true)
+	var legacy *mcp.Server
+	if srv.MCPToken != "" {
+		legacy = srv.connectorServer(false)
+	}
+	handler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
+		if r.Context().Value(connectorKey{}).(connectorIdentity).legacy {
+			return legacy
+		}
+		return personal
+	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: 256 << 10, PropagateRequestCancellation: true})
+	return http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token := bearer(r)
+		var id connectorIdentity
+		switch {
+		case legacy != nil && !strings.HasPrefix(token, "sc_mcp_") && subtle.ConstantTimeCompare([]byte(token), []byte(srv.MCPToken)) == 1:
+			id = connectorIdentity{actor: mentor.User{Login: "mentor", Role: mentor.Mentor, Name: "Наставник"}, legacy: true}
+		case token != "":
+			actor, err := srv.Store.MCPUser(r.Context(), token)
+			if err != nil && !errors.Is(err, workflow.ErrLogin) {
+				handleError(w, err)
+				return
+			}
+			if err == nil {
+				id.actor = actor
+			}
+		}
+		if id.actor.Role != mentor.Mentor || id.actor.Login == "" {
 			w.Header().Set("WWW-Authenticate", "Bearer")
 			fail(w, 401, "unauthorized", "нужен токен коннектора")
 			return
 		}
-		protected.ServeHTTP(w, r)
-	})
+		ctx := context.WithValue(r.Context(), connectorKey{}, id)
+		handler.ServeHTTP(w, r.WithContext(ctx))
+	}))
 }
 
 func tool(name, description string, readOnly bool) *mcp.Tool {

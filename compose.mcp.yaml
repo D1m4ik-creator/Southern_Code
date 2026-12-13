@@ -1,0 +1,24 @@
+# Optional HTTPS entry point for a dedicated MCP hostname.
+services:
+  api:
+    environment:
+      MCP_ENABLED: "true"
+      MCP_TOKEN: ""
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      MCP_DOMAIN: ${MCP_DOMAIN:?Set MCP_DOMAIN to a dedicated DNS hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - mcp_certs:/data
+      - mcp_config:/config
+volumes:
+  mcp_certs:
+  mcp_config:

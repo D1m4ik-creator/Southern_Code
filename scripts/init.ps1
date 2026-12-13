@@ -9,7 +9,7 @@ if (Test-Path -LiteralPath $configFile) {
 $config = [IO.File]::ReadAllText((Join-Path $rootDir '.env.example'))
 $generator = [Security.Cryptography.RandomNumberGenerator]::Create()
 try {
-    foreach ($key in @('POSTGRES_PASSWORD','MENTOR_PASSWORD','TRAINEE_PASSWORD','MCP_TOKEN')) {
+    foreach ($key in @('POSTGRES_PASSWORD','MENTOR_PASSWORD','TRAINEE_PASSWORD')) {
         $bytes = New-Object byte[] 32
         $generator.GetBytes($bytes)
         $secret = [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
