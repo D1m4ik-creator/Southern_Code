@@ -1,4 +1,4 @@
-# Техно — frontend Southern Code
+# Southern Code — frontend
 
 Next.js App Router, React, TypeScript, FSD, TanStack Query, React Hook Form, Zod, Tailwind CSS и Radix/shadcn-совместимые компоненты. Светлая мятная и нейтральная графитовая темы повторяют согласованный макет. Шрифт Inter поставляется локально вместе с приложением.
 
@@ -97,8 +97,16 @@ docker build --build-arg BACKEND_URL=http://api:8080 -t southern-code-frontend .
 
 ## Экран входа
 
-Композиция формы и WebGL-анимация Gradient Blinds перенесены из [Hackaton_Autumm_2026](https://github.com/D1m4ik-creator/Hackaton_Autumm_2026/tree/main/frontend) и адаптированы к палитре «Техно». Источник и лицензия компонента сохранены в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Композиция формы и WebGL-анимация Gradient Blinds перенесены из [Hackaton_Autumm_2026](https://github.com/D1m4ik-creator/Hackaton_Autumm_2026/tree/main/frontend) и адаптированы к зелёной палитре Southern Code. Источник и лицензия компонента сохранены в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Анимация использует `ogl`, ограничивает плотность рендеринга до 1.5 и останавливается в скрытой вкладке. При `prefers-reduced-motion` остаётся статичный кадр, при отсутствии WebGL — CSS-фон. Ввод в форму не пересоздаёт WebGL-контекст. Вход использует текущий cookie-контракт Go API.
 
 Если dev-сервер уже запущен на порту 3000, браузерные тесты можно выполнить без второго экземпляра Next.js: `$env:E2E_PORT = "3000"; npm run test:e2e`. Тесты перехватывают API только в своём браузере.
+
+## ИИ-помощник и переписка
+
+Раздел `/assistant` доступен из бокового меню. Выберите задание, этап и при необходимости конкретный документ. Чат обращается к `GET/POST /api/v1/tasks/{id}/stages/{stage}/chat`, отображает историю, Markdown и источники из ответа API. Тот же чат доступен внутри задания. Без назначенных заданий показывается пустое состояние, поскольку API требует контекст задачи и этапа.
+
+Режим подключения берётся из `/healthz`: `gigachat` означает подключённую модель, `rules` — локальные правила. Для модели администратор задаёт `CLOUDRU_API_KEY` либо `GIGACHAT_CREDENTIALS` в корневом `.env` и пересоздаёт API по инструкции бэкенда. Ключи не передаются фронтенду и не хранятся в браузере.
+
+В личной переписке и чате помощника Enter отправляет сообщение, Shift + Enter добавляет новую строку. Меню фильтров поддерживает клавиатуру, Escape и выбор стрелками. Анимации интерфейса учитывают `prefers-reduced-motion`.
