@@ -1,11 +1,16 @@
 # Third-party notices
 
-## Gradient Blinds
+## React Bits components
 
 The login animation in `src/shared/ui/gradient-blinds` is adapted from
 [Hackaton_Autumm_2026](https://github.com/D1m4ik-creator/Hackaton_Autumm_2026/tree/main/frontend)
 and [React Bits Gradient Blinds](https://reactbits.dev/backgrounds/gradient-blinds).
-The following upstream license applies to this component.
+Status Mark, Lattice Loader, Call Chip and the adapted Prompt Bar in
+`src/shared/ui/react-bits` are copied or adapted from the React Bits source
+registry at [reactbits.dev](https://reactbits.dev). Prompt Bar retains its composer
+layout and arrow morph; task-document selection, icons and controlled API state
+are adapted to this application. The following upstream license applies to these
+components and Gradient Blinds.
 
 MIT + Commons Clause License Condition v1.0
 

@@ -1,7 +1,7 @@
 "use client";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
-import { forwardRef, type ButtonHTMLAttributes } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 // Radix reserves the empty string for clearing, so encode the "all" option.
 const ALL = "__all__";
@@ -11,6 +11,7 @@ type SelectProps = {
   options: { value: string; label: string }[];
   label: string;
   className?: string;
+  triggerContent?: ReactNode;
 } & Pick<
   ButtonHTMLAttributes<HTMLButtonElement>,
   "id" | "name" | "onBlur" | "disabled" | "aria-invalid" | "aria-describedby"
@@ -26,6 +27,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
       className = "",
       name,
       disabled,
+      triggerContent,
       ...triggerProps
     },
     ref,
@@ -43,12 +45,16 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
           ref={ref}
           {...triggerProps}
         >
-          <span className="select-value">
-            <SelectPrimitive.Value />
-          </span>
-          <SelectPrimitive.Icon>
-            <ChevronDown size={17} />
-          </SelectPrimitive.Icon>
+          {triggerContent ?? (
+            <>
+              <span className="select-value">
+                <SelectPrimitive.Value />
+              </span>
+              <SelectPrimitive.Icon>
+                <ChevronDown size={17} />
+              </SelectPrimitive.Icon>
+            </>
+          )}
         </SelectPrimitive.Trigger>
         <SelectPrimitive.Portal>
           <SelectPrimitive.Content
