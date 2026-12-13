@@ -29,10 +29,14 @@ test("фильтр статусов доступен с клавиатуры, х
   await expect(filter).toHaveText("Все статусы");
   const primary = page.getByRole("link", { name: "Продолжить", exact: true });
   await primary.hover();
-  await expect(primary).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await expect(primary).toHaveCSS("color", "rgb(0, 135, 45)");
+  await expect(primary).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(primary).toHaveCSS("color", "rgb(0, 123, 48)");
   await page.getByRole("button", { name: "Сменить тему", exact: true }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
+  await primary.hover();
+  await expect(primary).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(primary).toHaveCSS("border-color", "rgb(255, 255, 255)");
+  await expect(primary).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(page.locator(".sidebar .theme-control__thumb")).toHaveCSS(
     "transform",
     "matrix(1, 0, 0, 1, 20, 0)",

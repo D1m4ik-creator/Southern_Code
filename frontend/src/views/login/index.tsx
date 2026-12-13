@@ -166,11 +166,7 @@ export function LoginView() {
               Войти
             </Button>
           </form>
-          <p className="auth-help">
-            Учётную запись выдаёт наставник или администратор платформы.
-          </p>
         </div>
-        <span className="auth-panel__footer">FOOLSTACK · Гидропривод</span>
       </section>
     </main>
   );

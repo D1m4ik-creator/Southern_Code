@@ -61,10 +61,17 @@ body,
 .button:not(.button--secondary):not(.button--ghost):not(
     .button--danger
   ):hover:not(:disabled) {
-  background: #fff;
-  color: #00872d;
-  border-color: #00872d;
-  box-shadow: 0 3px 14px #00872d12;
+  background: transparent;
+  color: var(--accent);
+  border-color: currentColor;
+  box-shadow: none;
+}
+.dark
+  .button:not(.button--secondary):not(.button--ghost):not(
+    .button--danger
+  ):hover:not(:disabled) {
+  color: #fff;
+  border-color: #fff;
 }
 .button:active:not(:disabled) {
   transform: scale(0.98);
