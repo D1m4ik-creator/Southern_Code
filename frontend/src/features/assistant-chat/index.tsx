@@ -180,7 +180,7 @@ export function AssistantChat({ task, stage }: { task: Task; stage: Stage }) {
             })
           }
         />
-        <div className="row-between">
+        <div className="chat-composer-actions">
           <small className="muted">
             Enter — отправить
             <br />

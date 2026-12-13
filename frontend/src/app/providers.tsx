@@ -6,6 +6,32 @@ import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import { sessionKey } from "@/entities/user";
 
+function ThemeMotion() {
+  useEffect(() => {
+    const root = document.documentElement;
+    let dark = root.classList.contains("dark");
+    let timer: ReturnType<typeof setTimeout>;
+    const observer = new MutationObserver(() => {
+      const next = root.classList.contains("dark");
+      if (next === dark) return;
+      dark = next;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      root.dataset.themeTransition = "true";
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        delete root.dataset.themeTransition;
+      }, 540);
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+      delete root.dataset.themeTransition;
+    };
+  }, []);
+  return null;
+}
+
 function SessionEvents({ client }: { client: QueryClient }) {
   const router = useRouter();
   useEffect(() => {
@@ -48,6 +74,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   );
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <ThemeMotion />
       <QueryClientProvider client={client}>
         <SessionEvents client={client} />
         {children}

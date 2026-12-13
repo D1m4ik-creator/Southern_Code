@@ -43,7 +43,9 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
           ref={ref}
           {...triggerProps}
         >
-          <SelectPrimitive.Value />
+          <span className="select-value">
+            <SelectPrimitive.Value />
+          </span>
           <SelectPrimitive.Icon>
             <ChevronDown size={17} />
           </SelectPrimitive.Icon>
