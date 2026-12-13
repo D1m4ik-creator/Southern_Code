@@ -5,8 +5,8 @@ import "@/app/styles/polish.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Southern Code — Гидропривод",
-    template: "%s · Southern Code",
+    default: "FOOLSTACK — Гидропривод",
+    template: "%s · FOOLSTACK",
   },
   description:
     "Рабочее пространство стажёра и наставника. От чертежа к самостоятельному решению.",

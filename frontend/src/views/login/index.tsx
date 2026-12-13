@@ -63,7 +63,7 @@ export function LoginView() {
   }
   return (
     <main className="auth-layout">
-      <aside className="auth-visual" aria-label="Southern Code — Гидропривод">
+      <aside className="auth-visual" aria-label="FOOLSTACK — Гидропривод">
         <div className="auth-visual__bg" aria-hidden="true">
           <GradientBlinds
             gradientColors={GRADIENT_COLORS}
@@ -82,7 +82,7 @@ export function LoginView() {
         <Link
           className="brand auth-visual__brand"
           href="/login"
-          aria-label="Southern Code — страница входа"
+          aria-label="FOOLSTACK — страница входа"
         >
           <Brand />
         </Link>
@@ -90,10 +90,8 @@ export function LoginView() {
           <p className="auth-visual__quote">
             От чертежа — к самостоятельному решению.
           </p>
-          <p className="auth-visual__wordmark auth-visual__wordmark--southern">
-            Southern
-            <br />
-            Code
+          <p className="auth-visual__wordmark auth-visual__wordmark--foolstack">
+            FOOLSTACK
           </p>
           <span className="auth-visual__caption">
             Платформа наставничества · Гидропривод
@@ -172,7 +170,7 @@ export function LoginView() {
             Учётную запись выдаёт наставник или администратор платформы.
           </p>
         </div>
-        <span className="auth-panel__footer">Southern Code · Гидропривод</span>
+        <span className="auth-panel__footer">FOOLSTACK · Гидропривод</span>
       </section>
     </main>
   );

@@ -3,7 +3,7 @@ export function Brand() {
     <>
       <span className="brand-sber">СБЕР</span>
       <span className="brand-project">
-        <strong>Southern Code</strong>
+        <strong>FOOLSTACK</strong>
         <small>Гидропривод</small>
       </span>
     </>

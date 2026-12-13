@@ -167,7 +167,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <Menu size={21} />
         </Button>
-        <span className="mobile-brand">Southern Code</span>
+        <span className="mobile-brand">FOOLSTACK</span>
         <span className="avatar avatar--small">{initials(user.name)}</span>
       </header>
       <Modal open={mobile} onOpenChange={setMobile} title="Навигация">
