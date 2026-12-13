@@ -563,6 +563,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/tasks/{task}/report": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Скачать отчёт с резюме GigaChat в Word или PDF
+     * @description Только стажёр и наставник задания. После приёмки первого этапа доступен промежуточный отчёт, после завершения всех этапов итоговый. Каждый запрос вызывает GigaChat. В модель уходят название, число этапов, заголовки и ограниченные по длине значения принятых полей. Полные значения и опубликованные комментарии к принятым версиям добавляет сервер. Черновики, личные диалоги и содержимое файлов исключены. Ответ содержит байты файла. Версия задания не меняется.
+     */
+    post: operations["generateTaskReport"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/tasks/{task}/variant": {
     parameters: {
       query?: never;
@@ -755,7 +775,7 @@ export interface paths {
     put?: never;
     /**
      * Задать приватный вопрос AI
-     * @description Обе роли, кроме locked. Без version в запросе: сервер фиксирует task_version и возвращает 409, если карточка изменилась во время AI-вызова. Создание Turn не увеличивает Task.version. Контекст: инструкция, текущая работа, принятые предыдущие этапы, опубликованная обратная связь, последние общие комментарии, источники и выбранный документ; до 4 своих предыдущих обменов. Приватные черновики наставника и чужие AI-диалоги не попадают в prompt. Бинарное выбранное вложение передаётся GigaChat; rules выдаёт явно обозначенную локальную справку. Явный поиск в вопросе: tools:, equipment:, handbook:, capabilities:.
+     * @description Обе роли, кроме locked. Без version в запросе: сервер фиксирует task_version и возвращает 409, если карточка изменилась во время AI-вызова. Создание Turn не увеличивает Task.version. Контекст: инструкция, текущая работа, принятые предыдущие этапы, опубликованная обратная связь, последние общие комментарии, источники и выбранный документ. Память ограничена текущим пользователем и заданием. Модель получает до 4 пар вопрос–ответ с номерами этапов. До 2 последних пар берутся суммарно с предыдущих этапов, остальные с текущего. GET по-прежнему возвращает только диалог запрошенного этапа. Приватные черновики наставника и чужие AI-диалоги не попадают в prompt. Бинарное выбранное вложение передаётся GigaChat; rules выдаёт явно обозначенную локальную справку. Явный поиск в вопросе: tools:, equipment:, handbook:, capabilities:.
      */
     post: operations["askPrivateAI"];
     delete?: never;
@@ -2504,6 +2524,71 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
       500: components["responses"]["Internal"];
+    };
+  };
+  generateTaskReport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Task.id. */
+        task: components["parameters"]["TaskID"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "format": "docx"
+         *     }
+         */
+        "application/json": {
+          /** @enum {string} */
+          format: "docx" | "pdf";
+        };
+      };
+    };
+    responses: {
+      /** @description Отчёт для скачивания. */
+      200: {
+        headers: {
+          /** @example attachment; filename="report-0123456789abcdef0123456789abcdef-v12.docx" */
+          "Content-Disposition"?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document": string;
+          "application/pdf": string;
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      /** @description Нет принятых этапов или задание изменилось во время генерации. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
+      413: components["responses"]["TooLarge"];
+      422: components["responses"]["Validation"];
+      429: components["responses"]["RateLimited"];
+      500: components["responses"]["Internal"];
+      502: components["responses"]["AIUnavailable"];
+      /** @description ai_disabled: GigaChat не настроен. Доступен GET /api/v1/tasks/{task}/export в Markdown. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Error"];
+        };
+      };
     };
   };
   confirmVariant: {
