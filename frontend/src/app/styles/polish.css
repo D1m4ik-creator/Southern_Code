@@ -8,6 +8,26 @@
     transform: translateY(0);
   }
 }
+html[data-theme-reveal],
+html[data-theme-reveal] *,
+html[data-theme-reveal] *::before,
+html[data-theme-reveal] *::after {
+  transition: none !important;
+}
+html[data-theme-reveal]::view-transition-group(root) {
+  animation: none;
+}
+html[data-theme-reveal]::view-transition-old(root),
+html[data-theme-reveal]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-theme-reveal]::view-transition-old(root) {
+  z-index: 1;
+}
+html[data-theme-reveal]::view-transition-new(root) {
+  z-index: 2;
+}
 /* A single clipped value keeps long document names inside narrow chat columns. */
 .select-trigger {
   min-width: 0;

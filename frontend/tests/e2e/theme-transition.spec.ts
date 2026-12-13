@@ -1,80 +1,108 @@
 import { expect, test } from "@playwright/test";
 import { mockApi } from "./api";
 
-test("цвета и бегунок проходят промежуточные состояния при смене темы", async ({
+type RevealCapture = {
+  clips: string[];
+  duration: number;
+  animation: Animation;
+};
+declare global {
+  interface Window {
+    themeReveals: RevealCapture[];
+  }
+}
+type RevealWindow = Window;
+
+test("новая тема раскрывается кругом из переключателя в обоих направлениях", async ({
   page,
 }) => {
   await mockApi(page);
-  await page.addInitScript(() => localStorage.setItem("theme", "light"));
-  await page.goto("/tasks");
-  await expect(page.locator("html")).toHaveCSS(
-    "background-color",
-    "rgb(243, 247, 245)",
-  );
-  const thumb = page.locator(".sidebar .theme-control__thumb");
-  await expect(thumb).toHaveCSS("transform", "none");
-  await page.getByRole("button", { name: "Сменить тему", exact: true }).click();
-  const frames = await page.evaluate(async () => {
-    const start = performance.now();
-    const samples: { background: string; offset: number }[] = [];
-    await new Promise<void>((resolve) => {
-      const frame = () => {
-        const root = getComputedStyle(document.documentElement);
-        const thumb = getComputedStyle(
-          document.querySelector(".sidebar .theme-control__thumb")!,
-        );
-        samples.push({
-          background: root.backgroundColor,
-          offset: new DOMMatrixReadOnly(thumb.transform).m41,
+  await page.addInitScript(() => {
+    localStorage.setItem("theme", "light");
+    const store = window as RevealWindow;
+    store.themeReveals = [];
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      const animation = original.call(this, frames, options);
+      if (
+        typeof options === "object" &&
+        options.pseudoElement === "::view-transition-new(root)"
+      ) {
+        animation.pause();
+        store.themeReveals.push({
+          clips: (frames as { clipPath: string[] }).clipPath,
+          duration: Number(options.duration),
+          animation,
         });
-        if (performance.now() - start >= 650) resolve();
-        else requestAnimationFrame(frame);
-      };
-      frame();
-    });
-    return samples;
+      }
+      return animation;
+    };
   });
-  expect(
-    frames.some(
-      (frame) =>
-        frame.background !== "rgb(243, 247, 245)" &&
-        frame.background !== "rgb(17, 18, 20)",
-    ),
-  ).toBe(true);
-  expect(frames.some((frame) => frame.offset > 0 && frame.offset < 22)).toBe(
-    true,
+  await page.goto("/tasks");
+  const toggle = page.getByRole("button", {
+    name: "Сменить тему",
+    exact: true,
+  });
+  const bounds = await toggle.boundingBox();
+  const origin = `${bounds!.x + bounds!.width / 2}px ${bounds!.y + bounds!.height / 2}px`;
+  await toggle.click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as RevealWindow).themeReveals.length),
+    )
+    .toBe(1);
+  const capture = await page.evaluate(() => {
+    const reveal = (window as RevealWindow).themeReveals[0];
+    reveal.animation.currentTime = 180;
+    return { clips: reveal.clips, duration: reveal.duration };
+  });
+  expect(capture.clips[0]).toBe(`circle(0px at ${origin})`);
+  expect(capture.clips[1]).toContain(`at ${origin}`);
+  expect(capture.duration).toBe(600);
+  await page.screenshot({
+    path: "test-results/theme-reveal.png",
+    animations: "allow",
+  });
+  await page.evaluate(() =>
+    (window as RevealWindow).themeReveals[0].animation.finish(),
   );
-  await expect(page.locator("html")).toHaveCSS(
-    "background-color",
-    "rgb(17, 18, 20)",
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme-reveal");
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await toggle.click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as RevealWindow).themeReveals.length),
+    )
+    .toBe(2);
+  await page.evaluate(() =>
+    (window as RevealWindow).themeReveals[1].animation.finish(),
   );
-  await expect(thumb).toHaveCSS("transform", "matrix(1, 0, 0, 1, 22, 0)");
-  await page.getByRole("button", { name: "Сменить тему", exact: true }).click();
-  await expect(page.locator("html")).toHaveCSS(
-    "background-color",
-    "rgb(243, 247, 245)",
-  );
-  await expect(thumb).toHaveCSS("transform", "none");
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme-reveal");
+  await expect(page.locator("html")).toHaveClass(/light/);
 });
 
-test("уменьшенное движение отключает плавную смену палитры и бегунка", async ({
-  page,
-}) => {
+test("уменьшенное движение отключает круговое раскрытие", async ({ page }) => {
   await mockApi(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => localStorage.setItem("theme", "light"));
   await page.goto("/tasks");
   await page.getByRole("button", { name: "Сменить тему", exact: true }).click();
-  await expect(page.locator("html")).toHaveCSS(
-    "background-color",
-    "rgb(17, 18, 20)",
-  );
-  const durations = await page
-    .locator(".sidebar .theme-control__thumb")
-    .evaluate((element) =>
-      getComputedStyle(element)
-        .transitionDuration.split(",")
-        .map((value) => parseFloat(value)),
-    );
-  expect(durations.every((duration) => duration <= 0.001)).toBe(true);
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme-reveal");
+});
+
+test("без View Transitions переключение темы остаётся доступным", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.addInitScript(() => {
+    localStorage.setItem("theme", "light");
+    Object.defineProperty(document, "startViewTransition", {
+      value: undefined,
+    });
+  });
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "Сменить тему", exact: true }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme-reveal");
 });

@@ -14,6 +14,7 @@ import {
 import type { Schema } from "@/shared/api/types";
 import { formatDate, initials } from "@/shared/lib/utils";
 import { Badge, Button, Card, ErrorState, Modal, Spinner } from "@/shared/ui";
+import { revealTheme } from "@/shared/lib/reveal-theme";
 export function SettingsView() {
   const { data: user } = useSession(),
     { theme, setTheme } = useTheme(),
@@ -82,7 +83,10 @@ export function SettingsView() {
               <button
                 key={value}
                 aria-pressed={theme === value}
-                onClick={() => setTheme(value)}
+                onClick={(event) => {
+                  if (theme !== value)
+                    void revealTheme(setTheme, value, event.currentTarget);
+                }}
               >
                 <Icon size={20} />
                 {title}
