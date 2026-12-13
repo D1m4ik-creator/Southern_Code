@@ -18,7 +18,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { useSession, sessionKey } from "@/entities/user";
+import { useSession, sessionKey, roleLabels } from "@/entities/user";
 import {
   api,
   broadcastSessionChange,
@@ -38,10 +38,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const client = useQueryClient();
   const [mobile, setMobile] = useState(false);
   const [logoutBusy, setLogoutBusy] = useState(false);
+  const isAdmin = session.data?.role === "admin";
+  const adminPage = pathname === "/admin" || pathname.startsWith("/admin/");
+  const wrongWorkspace =
+    !!session.data &&
+    (isAdmin ? !adminPage && pathname !== "/settings" : adminPage);
   useEffect(() => {
     if (session.data === null)
       router.replace(`/login?next=${encodeURIComponent(pathname)}`);
   }, [session.data, pathname, router]);
+  useEffect(() => {
+    if (wrongWorkspace) router.replace(isAdmin ? "/admin" : "/tasks");
+  }, [wrongWorkspace, isAdmin, router]);
   async function logout() {
     setLogoutBusy(true);
     try {
@@ -57,7 +65,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setLogoutBusy(false);
     }
   }
-  if (session.isPending || session.data === null)
+  if (session.isPending || session.data === null || wrongWorkspace)
     return <Spinner label="Открываем рабочее пространство…" />;
   if (session.isError)
     return (
@@ -71,35 +79,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const user = session.data;
   if (!user) return null;
   const mentor = user.role === "mentor";
-  const links = [
-    {
-      href: "/tasks",
-      title: mentor ? "Задания команды" : "Мои задания",
-      icon: LayoutDashboard,
-    },
-    { href: "/library", title: "Документы завода", icon: Boxes },
-    { href: "/knowledge", title: "База знаний", icon: BookOpen },
-    { href: "/messages", title: "Сообщения", icon: MessageSquare },
-    { href: "/assistant", title: "ИИ-помощник", icon: Sparkles },
-    {
-      href: "/learning",
-      title: mentor ? "Стажёры и обучение" : "Моё обучение",
-      icon: mentor ? Users : GraduationCap,
-    },
-    ...(mentor
-      ? [
-          {
-            href: "/analytics",
-            title: "Нагрузка команды",
-            icon: ChartNoAxesCombined,
-          },
-        ]
-      : []),
-    { href: "/settings", title: "Настройки", icon: Settings },
-  ];
+  const links = isAdmin
+    ? [
+        { href: "/admin", title: "Пользователи", icon: Users },
+        { href: "/settings", title: "Настройки", icon: Settings },
+      ]
+    : [
+        {
+          href: "/tasks",
+          title: mentor ? "Задания команды" : "Мои задания",
+          icon: LayoutDashboard,
+        },
+        { href: "/library", title: "Документы завода", icon: Boxes },
+        { href: "/knowledge", title: "База знаний", icon: BookOpen },
+        { href: "/messages", title: "Сообщения", icon: MessageSquare },
+        { href: "/assistant", title: "ИИ-помощник", icon: Sparkles },
+        {
+          href: "/learning",
+          title: mentor ? "Стажёры и обучение" : "Моё обучение",
+          icon: mentor ? Users : GraduationCap,
+        },
+        ...(mentor
+          ? [
+              {
+                href: "/analytics",
+                title: "Нагрузка команды",
+                icon: ChartNoAxesCombined,
+              },
+            ]
+          : []),
+        { href: "/settings", title: "Настройки", icon: Settings },
+      ];
   const navigation = (
     <>
-      <Link href="/tasks" className="brand" onClick={() => setMobile(false)}>
+      <Link
+        href={isAdmin ? "/admin" : "/tasks"}
+        className="brand"
+        onClick={() => setMobile(false)}
+      >
         <Brand />
       </Link>
       <nav className="sidebar-nav" aria-label="Основная навигация">
@@ -123,12 +140,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="sidebar-note">
           <span className="status-dot" />
           <strong>
-            {mentor ? "Решения сохраняются" : "Работа сохраняется"}
+            {isAdmin
+              ? "Управление доступом"
+              : mentor
+                ? "Решения сохраняются"
+                : "Работа сохраняется"}
           </strong>
           <p>
-            {mentor
-              ? "История проверки остаётся с каждой отправленной версией."
-              : "Черновик — автоматически. Отправленная версия — в истории этапа."}
+            {isAdmin
+              ? "Создавайте учётные записи и назначайте наставников."
+              : mentor
+                ? "История проверки остаётся с каждой отправленной версией."
+                : "Черновик — автоматически. Отправленная версия — в истории этапа."}
           </p>
         </div>
         <ThemeToggle />
@@ -136,7 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="avatar">{initials(user.name)}</span>
           <span>
             <strong>{user.name}</strong>
-            <small>{mentor ? "Наставник" : "Стажёр"}</small>
+            <small>{roleLabels[user.role]}</small>
           </span>
           <ChevronRight size={15} />
         </Link>
@@ -175,7 +198,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </Modal>
       <main id="main" className="app-main">
         <div className="workspace-label">
-          Рабочее пространство <span>/</span> {mentor ? "Наставник" : "Стажёр"}
+          Рабочее пространство <span>/</span> {roleLabels[user.role]}
         </div>
         {children}
       </main>

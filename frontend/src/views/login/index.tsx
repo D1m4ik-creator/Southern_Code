@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
-import { useSession, sessionKey } from "@/entities/user";
+import { useSession, sessionKey, workspaceDestination } from "@/entities/user";
 import {
   api,
   broadcastSessionChange,
@@ -45,7 +45,7 @@ export function LoginView() {
     defaultValues: { login: "", password: "" },
   });
   useEffect(() => {
-    if (session.data) router.replace(next);
+    if (session.data) router.replace(workspaceDestination(session.data, next));
   }, [session.data, next, router]);
   async function submit(values: Values) {
     try {
@@ -56,7 +56,7 @@ export function LoginView() {
       client.clear();
       client.setQueryData(sessionKey, result.user);
       broadcastSessionChange();
-      router.replace(next);
+      router.replace(workspaceDestination(result.user, next));
     } catch (error) {
       form.setError("root", { message: errorMessage(error) });
     }

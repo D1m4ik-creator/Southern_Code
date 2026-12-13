@@ -4,7 +4,7 @@ import { useTheme } from "next-themes";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Laptop, LogOut, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
 import { toast } from "sonner";
-import { useSession, sessionKey } from "@/entities/user";
+import { useSession, sessionKey, roleLabels } from "@/entities/user";
 import {
   api,
   broadcastSessionChange,
@@ -66,7 +66,7 @@ export function SettingsView() {
             <div>
               <h3>{user?.name}</h3>
               <p className="muted">{user?.login}</p>
-              <Badge>{user?.role === "mentor" ? "Наставник" : "Стажёр"}</Badge>
+              <Badge>{user ? roleLabels[user.role] : ""}</Badge>
             </div>
           </div>
         </Card>
