@@ -1,6 +1,59 @@
 import { expect, test } from "@playwright/test";
 import { makeTask, mockApi } from "./api";
 
+test("поле ввода агента видно без прокрутки страницы наставника", async ({
+  page,
+}) => {
+  const task = makeTask();
+  await mockApi(page, { task, role: "mentor" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/tasks/${task.id}`);
+  const panel = page.locator(".workspace-right .assistant-panel");
+  await expect(panel).toBeVisible();
+  for (const height of [900, 768, 650]) {
+    await page.setViewportSize({ width: 1440, height });
+    await expect
+      .poll(async () => {
+        const bounds = await panel.boundingBox();
+        return bounds ? Math.round(bounds.y + bounds.height) : Infinity;
+      })
+      .toBeLessThanOrEqual(height - 14);
+    const input = panel.getByRole("textbox");
+    await expect(input).toBeInViewport({ ratio: 1 });
+    await expect(panel.locator(".prompt-bar__send")).toBeInViewport({
+      ratio: 1,
+    });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+  await page.screenshot({ path: "test-results/assistant-viewport.png" });
+  await page.locator(".workspace-grid > :nth-child(2)").evaluate((element) => {
+    (element as HTMLElement).style.minHeight = "1800px";
+  });
+  await page.evaluate(() => window.scrollTo(0, 700));
+  await expect(panel.getByRole("textbox")).toBeInViewport({ ratio: 1 });
+  await expect(panel.locator(".prompt-bar__send")).toBeInViewport({ ratio: 1 });
+});
+
+test("мобильный чат прокручивает историю внутри окна, сохраняя поле ввода", async ({
+  page,
+}) => {
+  const task = makeTask();
+  await mockApi(page, { task });
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto(`/tasks/${task.id}`);
+  await page.getByRole("button", { name: "Помощник", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("textbox")).toBeInViewport({ ratio: 1 });
+  await expect(dialog.locator(".prompt-bar__send")).toBeInViewport({
+    ratio: 1,
+  });
+  expect(
+    await dialog.evaluate(
+      (element) => element.scrollHeight - element.clientHeight,
+    ),
+  ).toBeLessThanOrEqual(1);
+});
+
 test("длинное название документа не растягивает узкую панель агента", async ({
   page,
 }) => {

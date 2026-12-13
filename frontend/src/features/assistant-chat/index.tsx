@@ -46,6 +46,36 @@ export function AssistantChat({ task, stage }: { task: Task; stage: Stage }) {
   });
   const turns = history.data?.pages.flat().sort((a, b) => a.id - b.id) ?? [];
   const messagesRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const panel = panelRef.current;
+    const column = panel?.closest<HTMLElement>(".workspace-right");
+    if (!panel || !column) return;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!panel.getClientRects().length) return;
+        const height = Math.max(
+          0,
+          window.innerHeight -
+            Math.max(16, column.getBoundingClientRect().top) -
+            16,
+        );
+        panel.style.setProperty("--chat-available-height", `${height}px`);
+        panel.dataset.compact = String(height < 450);
+      });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(column.parentElement!);
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
   const lastTurnId = turns.at(-1)?.id;
   useEffect(() => {
     const element = messagesRef.current;
@@ -56,7 +86,7 @@ export function AssistantChat({ task, stage }: { task: Task; stage: Stage }) {
     ...task.documents.map((d) => ({ id: d.id, label: d.name })),
   ];
   return (
-    <section className="assistant-panel card">
+    <section className="assistant-panel card" ref={panelRef}>
       <header className="assistant-header">
         <span className="file-icon">
           <Sparkles size={17} />
