@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Платформа наставничества — REST API
-  version: 1.0.0
+  version: 1.1.0
   description: 'Контракт текущего Go backend для разработки фронтенда.
 
 
@@ -172,6 +172,206 @@ paths:
             schema:
               $ref: '#/components/schemas/TraineeInput'
       description: Только mentor. Роль создаваемого пользователя всегда trainee; пароль в ответе отсутствует.
+  /api/v1/trainees/{login}/learning:
+    get:
+      operationId: getLearning
+      tags: [Обучение]
+      summary: Получить траекторию и результаты обучения
+      description: >-
+        Доступны свой профиль и профили подопечных. В ответе — план, матрица компетенций, подтверждённые ошибки и рекомендации по правилам без обращения к модели.
+      parameters:
+      - $ref: '#/components/parameters/TraineeLogin'
+      responses:
+        '200':
+          description: Получить траекторию и результаты обучения.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/trainees/{login}/plan:
+    put:
+      operationId: setLearningPlan
+      tags: [Обучение]
+      summary: Задать цель и очерёдность заданий
+      description: >-
+        Только наставник. Передайте path.plan.version из профиля (0 при первом сохранении) и приоритетные задания этого стажёра. Порядок рекомендательный. [] сбрасывает приоритет. При 409 перечитайте профиль.
+      parameters:
+      - $ref: '#/components/parameters/TraineeLogin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanInput'
+      responses:
+        '200':
+          description: Задать цель и очерёдность заданий.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningPath'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/analytics/workload:
+    get:
+      operationId: mentorWorkload
+      tags: [Обучение]
+      summary: Оценить нагрузку наставника
+      description: >-
+        Только наставник. Сводка за всё время и разбивка по стажёрам с заданиями. Время ожидания в текущей очереди считается отдельно от минут, указанных наставником при проверках.
+      responses:
+        '200':
+          description: Оценить нагрузку наставника.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkloadAnalytics'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/tasks/{task}/stages/{stage}/versions:
+    get:
+      operationId: listWorkVersions
+      tags: [Обучение]
+      summary: Сравнить отправленные версии этапа
+      description: >-
+        Для участников задания. От первой сдачи к последней, включая решения и комментарии наставника. Сравнение с предыдущей отправкой, для первой версии — с пустой работой. Черновики исключены.
+      parameters:
+      - $ref: '#/components/parameters/TaskID'
+      - $ref: '#/components/parameters/StageID'
+      responses:
+        '200':
+          description: Сравнить отправленные версии этапа.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkVersions'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/knowledge:
+    get:
+      operationId: searchKnowledge
+      tags: [База знаний]
+      summary: Найти материалы с источниками
+      description: >-
+        Наставник и его стажёры видят статьи своей группы. Поиск подстроки в названии, содержимом и источниках. Без q возвращаются все статьи, сначала недавно обновлённые.
+      parameters:
+      - name: q
+        in: query
+        schema: {type: string, maxLength: 300}
+        example: Лист 1
+      responses:
+        '200':
+          description: Найти материалы с источниками.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeArticles'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      operationId: createKnowledge
+      tags: [База знаний]
+      summary: Опубликовать статью
+      description: >-
+        Только наставник. Укажите хотя бы один источник с названием и местом в документе. Сервер не открывает внешние ссылки.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeInput'
+      responses:
+        '201':
+          description: Опубликовать статью.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeArticle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/knowledge/{article}:
+    put:
+      operationId: updateKnowledge
+      tags: [База знаний]
+      summary: Обновить статью
+      description: >-
+        Только автор. Полностью заменяет заголовок, текст и источники. Если версия устарела, перечитайте список и сверьте изменения.
+      parameters:
+      - name: article
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[0-9a-f]{32}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeUpdate'
+      responses:
+        '200':
+          description: Обновить статью.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeArticle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
   /api/v1/templates:
     get:
       operationId: listTemplates
@@ -1047,6 +1247,12 @@ components:
       bearerFormat: opaque 64 lowercase hex characters
       description: Session.token из login; не ключ GigaChat и не MCP-токен.
   parameters:
+    TraineeLogin:
+      name: login
+      in: path
+      required: true
+      description: Логин стажёра из /me или списка подопечных.
+      schema: {type: string, pattern: '^[a-z][a-z0-9._-]{2,39}$'}
     TaskID:
       name: task
       in: path
@@ -1220,6 +1426,195 @@ components:
             type: string
             format: binary
   schemas:
+    LearningPlan:
+      type: object
+      required: [version, goal, task_ids]
+      properties:
+        version: {type: integer, format: int64, minimum: 0, description: Собственная версия плана. До первого сохранения равна 0.}
+        goal: {type: string, maxLength: 1000}
+        task_ids:
+          type: array
+          uniqueItems: true
+          items: {type: string, pattern: '^[0-9a-f]{32}$'}
+    PlanInput:
+      allOf:
+      - $ref: '#/components/schemas/LearningPlan'
+      - type: object
+        properties:
+          goal: {type: string, minLength: 1}
+      example:
+        version: 0
+        goal: Научиться читать основную надпись и сверять требования к детали
+        task_ids: []
+    LearningPath:
+      type: object
+      required: [plan, tasks]
+      properties:
+        plan:
+          $ref: '#/components/schemas/LearningPlan'
+        tasks:
+          description: Сначала приоритетные задания, затем остальные по времени назначения.
+          type: array
+          items:
+            $ref: '#/components/schemas/Progress'
+        next_task_id:
+          type: string
+          description: Первое задание в работе или на доработке. Отсутствует, если таких заданий нет.
+    LearningProfile:
+      type: object
+      required: [trainee, path, competencies, errors, recommendations, calculation]
+      properties:
+        trainee:
+          $ref: '#/components/schemas/User'
+        path:
+          $ref: '#/components/schemas/LearningPath'
+        competencies:
+          type: array
+          items:
+            $ref: '#/components/schemas/Competency'
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/LearningError'
+        recommendations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recommendation'
+        calculation: {type: string, description: Правила подсчёта и ограничения оценки.}
+    Competency:
+      type: object
+      description: Результаты по этапу конкретной версии шаблона. Приёмку подтверждают ссылки на сдачи.
+      required: [key, subject_id, subject, stage_id, title, assigned, accepted, accepted_first_try, returns, confirmed_errors, evidence]
+      properties:
+        key: {type: string}
+        subject_id: {type: string}
+        subject: {type: string}
+        stage_id: {type: string}
+        title: {type: string}
+        assigned: {type: integer}
+        accepted: {type: integer}
+        accepted_first_try: {type: integer}
+        returns: {type: integer}
+        confirmed_errors: {type: integer}
+        evidence:
+          type: array
+          items:
+            type: object
+            required: [task_id, submission_id, reviewed_at]
+            properties:
+              task_id: {type: string}
+              submission_id: {type: string}
+              reviewed_at: {type: string, format: date-time}
+    LearningError:
+      type: object
+      description: Один раз на сдачу для одинаковых поля, источника и нормализованного текста на этапе шаблона. Учитываются только решения confirm.
+      required: [key, subject_id, stage_id, stage_title, field, source, message, submission_count, task_count, recurring]
+      properties:
+        key: {type: string}
+        subject_id: {type: string}
+        stage_id: {type: string}
+        stage_title: {type: string}
+        field: {type: string}
+        source: {type: string}
+        message: {type: string}
+        submission_count: {type: integer, minimum: 1}
+        task_count: {type: integer, minimum: 1}
+        recurring: {type: boolean, description: Замечание подтверждено хотя бы в двух сдачах.}
+    Recommendation:
+      type: object
+      required: [kind, subject_id, stage_id, title, reason, task_ids]
+      properties:
+        kind: {type: string, enum: [revise, repeat_error, practice, advance]}
+        subject_id: {type: string}
+        stage_id: {type: string}
+        title: {type: string}
+        reason: {type: string}
+        task_ids: {type: array, items: {type: string}}
+    WorkloadMetrics:
+      type: object
+      required: [tasks, active_tasks, completed_tasks, queue, waiting_minutes, oldest_waiting_minutes, reviews, returns, review_minutes, timed_reviews, timing_coverage]
+      properties:
+        tasks: {type: integer}
+        active_tasks: {type: integer}
+        completed_tasks: {type: integer}
+        queue: {type: integer, description: Количество этапов на проверке.}
+        waiting_minutes: {type: number, description: Сумма ожидания по текущей очереди.}
+        oldest_waiting_minutes: {type: number, description: Максимальное ожидание в очереди.}
+        reviews: {type: integer}
+        returns: {type: integer}
+        review_minutes: {type: integer, description: Сумма явно указанных минут.}
+        timed_reviews: {type: integer}
+        timing_coverage: {type: number, minimum: 0, maximum: 1, description: Доля проверок с указанным временем. Без проверок равна нулю.}
+    WorkloadAnalytics:
+      type: object
+      required: [as_of, totals, trainees, calculation]
+      properties:
+        as_of: {type: string, format: date-time}
+        totals:
+          $ref: '#/components/schemas/WorkloadMetrics'
+        trainees:
+          type: array
+          items:
+            allOf:
+            - $ref: '#/components/schemas/WorkloadMetrics'
+            - type: object
+              required: [trainee]
+              properties:
+                trainee:
+                  $ref: '#/components/schemas/User'
+        calculation: {type: string}
+    WorkVersions:
+      type: array
+      items:
+        type: object
+        required: [number, submission, changed_fields, added_attachments, removed_attachments]
+        properties:
+          number: {type: integer, minimum: 1}
+          submission:
+            $ref: '#/components/schemas/Submission'
+          changed_fields: {type: array, items: {type: string}, description: 'ID новых, изменённых и удалённых полей.'}
+          added_attachments: {type: array, items: {type: string}}
+          removed_attachments: {type: array, items: {type: string}}
+    KnowledgeSource:
+      type: object
+      required: [title, reference]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 300, example: Чертёж «Вал 1»}
+        reference: {type: string, minLength: 1, maxLength: 500, example: Лист 1 — основная надпись}
+        url: {type: string, maxLength: 2000, description: Ссылка HTTP или HTTPS без логина и пароля.}
+    KnowledgeInput:
+      type: object
+      required: [title, content, sources]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 180, example: Где искать марку стали}
+        content: {type: string, minLength: 1, maxLength: 20000, example: Сверьте материал с основной надписью чертежа.}
+        sources:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/KnowledgeSource'
+    KnowledgeUpdate:
+      allOf:
+      - $ref: '#/components/schemas/KnowledgeInput'
+      - type: object
+        required: [version]
+        properties:
+          version: {type: integer, format: int64, minimum: 1}
+    KnowledgeArticle:
+      allOf:
+      - $ref: '#/components/schemas/KnowledgeUpdate'
+      - type: object
+        required: [id, mentor, created_at, updated_at]
+        properties:
+          id: {type: string}
+          mentor: {type: string}
+          created_at: {type: string, format: date-time}
+          updated_at: {type: string, format: date-time}
+    KnowledgeArticles:
+      type: array
+      items:
+        $ref: '#/components/schemas/KnowledgeArticle'
     Role:
       type: string
       enum:

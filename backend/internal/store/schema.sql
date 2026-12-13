@@ -34,6 +34,14 @@ CREATE TABLE IF NOT EXISTS tasks (
 CREATE INDEX IF NOT EXISTS tasks_mentor ON tasks(mentor,updated_at DESC,id);
 CREATE INDEX IF NOT EXISTS tasks_trainee ON tasks(trainee,updated_at DESC,id);
 
+CREATE TABLE IF NOT EXISTS learning_plans (
+    trainee text PRIMARY KEY REFERENCES users(login),
+    mentor text NOT NULL REFERENCES users(login),
+    version bigint NOT NULL CHECK (version > 0),
+    goal text NOT NULL,
+    task_ids text[] NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS documents (
     id text PRIMARY KEY,
     task_id text NOT NULL REFERENCES tasks(id),
@@ -57,3 +65,12 @@ CREATE TABLE IF NOT EXISTS direct_messages (
     CHECK (sender <> recipient)
 );
 CREATE INDEX IF NOT EXISTS direct_messages_pair ON direct_messages(sender,recipient,id);
+
+CREATE TABLE IF NOT EXISTS knowledge_articles (
+    id text PRIMARY KEY,
+    mentor text NOT NULL REFERENCES users(login),
+    version bigint NOT NULL CHECK (version > 0),
+    updated_at timestamptz NOT NULL,
+    body jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS knowledge_articles_mentor ON knowledge_articles(mentor,updated_at DESC,id);
