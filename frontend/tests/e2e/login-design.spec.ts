@@ -1,6 +1,47 @@
 import { expect, test } from "@playwright/test";
 import { mockApi } from "./api";
 
+test("ошибка пароля не меняет размер и экземпляр анимации", async ({
+  page,
+}) => {
+  await mockApi(page, { authenticated: false });
+  await page.route("**/api/v1/auth/login", async (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: { code: "unauthorized", message: "Неверный логин или пароль" },
+      }),
+    }),
+  );
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await page.goto("/login");
+  const canvas = page.locator(".auth-visual canvas");
+  await expect(canvas).toBeVisible();
+  await page.getByLabel("Логин", { exact: true }).fill("trainee");
+  await page.getByLabel("Пароль", { exact: true }).fill("wrong-password");
+  const initialSize = await canvas.evaluate((node) => {
+    node.dataset.instance = "original";
+    const element = node as HTMLCanvasElement;
+    return { width: element.width, height: element.height };
+  });
+  await page.getByRole("button", { name: "Войти", exact: true }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Неверный логин или пароль" }),
+  ).toBeVisible();
+  await expect(canvas).toHaveAttribute("data-instance", "original");
+  expect(
+    await canvas.evaluate((node) => {
+      const element = node as HTMLCanvasElement;
+      return { width: element.width, height: element.height };
+    }),
+  ).toEqual(initialSize);
+  await expect(page.getByLabel("Пароль", { exact: true })).toHaveValue(
+    "wrong-password",
+  );
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test("без WebGL остаётся фон и работающий вход", async ({ page }) => {
   await mockApi(page, { authenticated: false });
   await page.addInitScript(`

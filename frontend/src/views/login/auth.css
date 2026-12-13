@@ -23,13 +23,16 @@
   background: var(--surface);
 }
 .auth-visual {
-  position: relative;
+  position: sticky;
+  top: 0;
+  align-self: start;
   isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   min-width: 0;
-  min-height: 100svh;
+  height: 100svh;
+  min-height: 0;
   padding: clamp(28px, 3.2vw, 52px);
   overflow: hidden;
   color: #f5f7f6;
@@ -217,11 +220,32 @@
   font-size: 11px;
   color: var(--muted);
 }
+@media (min-width: 861px) and (max-height: 650px) {
+  .auth-visual {
+    padding: 28px;
+  }
+  .auth-visual__footer {
+    padding-top: 32px;
+  }
+  .auth-visual__wordmark {
+    font-size: clamp(64px, 7vw, 104px);
+  }
+  .auth-visual__quote {
+    margin-bottom: 16px;
+    font-size: 16px;
+  }
+  .auth-visual__caption {
+    margin-top: 16px;
+  }
+}
 @media (max-width: 860px) {
   .auth-layout {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 270px auto;
   }
   .auth-visual {
+    position: relative;
+    height: 270px;
     min-height: 270px;
     padding: 24px;
   }
