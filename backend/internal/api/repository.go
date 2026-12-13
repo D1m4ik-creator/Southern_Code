@@ -17,6 +17,13 @@ type Repository interface {
 	CreateTrainee(context.Context, string, mentor.User, string) error
 	Trainees(context.Context, string) ([]mentor.User, error)
 	Trainee(context.Context, string, string) (mentor.User, error)
+	LearningTasks(context.Context, string, string) ([]mentor.Task, error)
+	Plan(context.Context, string) (mentor.Plan, error)
+	SavePlan(context.Context, string, string, mentor.Plan) error
+	Knowledge(context.Context, string, string) ([]mentor.KnowledgeArticle, error)
+	KnowledgeArticle(context.Context, string, string) (mentor.KnowledgeArticle, error)
+	CreateKnowledge(context.Context, string, mentor.KnowledgeArticle) error
+	UpdateKnowledge(context.Context, string, mentor.KnowledgeArticle) error
 	Contacts(context.Context, string) ([]mentor.User, error)
 	Send(context.Context, string, string, string) (workflow.Message, error)
 	Messages(context.Context, string, string, int64, int) ([]workflow.Message, error)
