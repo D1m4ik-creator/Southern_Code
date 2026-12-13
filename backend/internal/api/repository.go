@@ -11,6 +11,10 @@ import (
 // Repository is the persistence required by the HTTP and MCP adapters.
 type Repository interface {
 	workflow.Tasks
+	Accounts(context.Context) ([]mentor.Account, error)
+	AddAccount(context.Context, mentor.Account, string) error
+	EditAccount(context.Context, string, *string, *string) (mentor.Account, error)
+	AssignMentor(context.Context, string, string) (mentor.Account, error)
 	Ping(context.Context) error
 	Authenticate(context.Context, string, string) (mentor.User, error)
 	CreateSession(context.Context, workflow.Session, string) error

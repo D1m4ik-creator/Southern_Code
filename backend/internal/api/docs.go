@@ -13,7 +13,7 @@ func registerDocs(mux *http.ServeMux, specPath string) {
 		_, _ = w.Write([]byte(`SwaggerUIBundle({
   url: "/openapi.yaml", dom_id: "#swagger-ui", validatorUrl: null, withCredentials: true,
   requestInterceptor: function (req) {
-    if (["POST", "PUT", "DELETE"].includes((req.method || "GET").toUpperCase())) {
+    if (["POST", "PUT", "PATCH", "DELETE"].includes((req.method || "GET").toUpperCase())) {
       req.headers["X-CSRF-Protection"] = "1";
     }
     return req;

@@ -121,7 +121,7 @@ func run(addr string) error {
 		return err
 	}
 	defer db.Close()
-	if err := db.Init(startup, os.Getenv("MENTOR_PASSWORD"), os.Getenv("TRAINEE_PASSWORD")); err != nil {
+	if err := db.InitWithAdmin(startup, os.Getenv("ADMIN_LOGIN"), os.Getenv("ADMIN_PASSWORD"), os.Getenv("MENTOR_PASSWORD"), os.Getenv("TRAINEE_PASSWORD")); err != nil {
 		return err
 	}
 	cancel()

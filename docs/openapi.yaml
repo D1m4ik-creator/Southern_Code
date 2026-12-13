@@ -1,14 +1,15 @@
 openapi: 3.1.0
 info:
   title: Платформа наставничества — REST API
-  version: 2.0.0
+  version: 2.1.0
   description: 'Контракт текущего Go backend для разработки фронтенда.
 
 
     Авторизация REST только через HttpOnly cookies, устанавливаемые login и refresh. users_access_token — JWT на 15 минут
     с Path=/api/v1. Срок users_refresh_token с Path=/api/v1/auth ограничен 30 днями с момента входа.
     Обе cookies имеют SameSite=Lax и Secure (кроме локального HTTP). Authorization для REST не используется.
-    Сервер проверяет роль (mentor или trainee) и доступ к заданию. Чужие задания и недоступные собеседники возвращают 404.
+    Сервер проверяет роль (admin, mentor или trainee) и доступ к заданию. Администратору доступны только auth,
+    GET /api/v1/me и /api/v1/admin/*; учебные маршруты и MCP ему недоступны. Чужие задания и недоступные собеседники возвращают 404.
 
 
     JSON-запросы: Content-Type: application/json, один объект без неизвестных полей; максимум 256 КиБ (262144 байта).
@@ -31,14 +32,14 @@ info:
     Кнопка Authorize и ручная установка Cookie не нужны; JWT не выдаются в JSON и недоступны JavaScript.
 
 
-    Все изменяющие REST-запросы (POST, PUT, DELETE, включая login) требуют X-CSRF-Protection: 1.
+    Все изменяющие REST-запросы (POST, PUT, PATCH, DELETE, включая login) требуют X-CSRF-Protection: 1.
     Swagger UI добавляет этот заголовок автоматически. Если передан Origin, допускается только origin API либо
     точное совпадение с FRONTEND_ORIGINS. Нарушение CSRF или Origin возвращает 403 forbidden.
     Для запросов из браузера с другого разрешённого origin задавайте credentials: include.
 
 
     Все ответы получают Cache-Control: no-store и X-Content-Type-Options: nosniff. Разрешённые Origin задаёт сервер:
-    CORS с credentials: GET/POST/PUT/DELETE/OPTIONS, разрешены Content-Type/X-CSRF-Protection,
+    CORS с credentials: GET/POST/PUT/PATCH/DELETE/OPTIONS, разрешены Content-Type/X-CSRF-Protection,
     доступен Content-Disposition. Preflight разрешённого
     Origin возвращает 204. Неизвестный маршрут и неверный HTTP-метод могут возвращать стандартный text/plain ответ
     net/http (404/405), а не JSON Error.'
@@ -123,6 +124,148 @@ paths:
                 $ref: '#/components/schemas/User'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/admin/users:
+    get:
+      operationId: adminListUsers
+      summary: Получить пользователей
+      description: Только администратор. Возвращает массив пользователей, включая администратора.
+      tags: [Администрирование]
+      responses:
+        '200':
+          description: Пользователи; пустой список возвращается как [].
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      operationId: adminCreateUser
+      summary: Создать наставника или стажёра
+      description: >-
+        Только администратор. Для стажёра supervisor обязателен и должен указывать на наставника.
+        Для наставника supervisor не задаётся. Создать администратора через API нельзя.
+      tags: [Администрирование]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminCreateUserInput'
+      responses:
+        '201':
+          description: Пользователь создан.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Логин уже занят.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/admin/users/{login}:
+    patch:
+      operationId: adminUpdateUser
+      summary: Изменить имя или пароль пользователя
+      description: >-
+        Только администратор, только для mentor и trainee. Логин и роль не изменяются.
+        Попытка изменить администратора возвращает 403. Пароли встроенных mentor и trainee
+        меняются только через окружение; передача password для них возвращает 422.
+      tags: [Администрирование]
+      parameters:
+      - name: login
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z][a-z0-9._-]{2,39}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUpdateUserInput'
+      responses:
+        '200':
+          description: Обновлённый пользователь.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /api/v1/admin/trainees/{login}/mentor:
+    put:
+      operationId: adminAssignMentor
+      summary: Назначить стажёру наставника
+      description: >-
+        Только администратор. Передаёт новому наставнику стажёра и его задания.
+        План обучения сохраняется: меняется mentor и увеличивается version плана.
+      tags: [Администрирование]
+      parameters:
+      - name: login
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z][a-z0-9._-]{2,39}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminAssignMentorInput'
+      responses:
+        '200':
+          description: Стажёр с назначенным наставником.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Validation'
         '500':
           $ref: '#/components/responses/Internal'
   /api/v1/me/mcp-token:
@@ -1832,6 +1975,7 @@ components:
     Role:
       type: string
       enum:
+      - admin
       - mentor
       - trainee
     AssistantMode:
@@ -1878,6 +2022,71 @@ components:
         login: trainee
         name: Начинающий технолог
         role: trainee
+    AdminUser:
+      allOf:
+      - $ref: '#/components/schemas/User'
+      - type: object
+        properties:
+          supervisor:
+            type: string
+            pattern: ^[a-z][a-z0-9._-]{2,39}$
+            description: Логин наставника стажёра; у остальных ролей отсутствует.
+    AdminCreateUserInput:
+      type: object
+      required: [login, name, role, password]
+      additionalProperties: false
+      properties:
+        login:
+          type: string
+          pattern: ^[a-z][a-z0-9._-]{2,39}$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        role:
+          type: string
+          enum: [mentor, trainee]
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          description: 12–72 байта UTF-8, непустой после удаления пробелов.
+        supervisor:
+          type: string
+          pattern: ^[a-z][a-z0-9._-]{2,39}$
+          description: Обязателен только для trainee; логин существующего наставника.
+      allOf:
+      - if:
+          properties:
+            role: {const: trainee}
+        then:
+          required: [supervisor]
+        else:
+          not:
+            required: [supervisor]
+    AdminUpdateUserInput:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          description: 12–72 байта UTF-8. Для встроенных mentor и trainee недоступно.
+    AdminAssignMentorInput:
+      type: object
+      required: [mentor]
+      additionalProperties: false
+      properties:
+        mentor:
+          type: string
+          pattern: ^[a-z][a-z0-9._-]{2,39}$
+          description: Логин существующего наставника.
     Session:
       type: object
       properties:

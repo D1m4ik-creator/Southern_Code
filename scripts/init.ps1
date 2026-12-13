@@ -11,6 +11,8 @@ if ($existing) {
     $keys = @('POSTGRES_PASSWORD','MENTOR_PASSWORD','TRAINEE_PASSWORD','JWT_ACCESS_KEY','JWT_REFRESH_KEY')
 }
 $original = $config
+$keys += 'ADMIN_PASSWORD'
+if ($config -notmatch '(?m)^ADMIN_LOGIN=') { $config += "`r`nADMIN_LOGIN=admin" }
 $generator = [Security.Cryptography.RandomNumberGenerator]::Create()
 try {
     foreach ($key in $keys) {
@@ -34,7 +36,7 @@ if ($existing) {
     $temporary = "$configFile.$([Guid]::NewGuid().ToString('N')).tmp"
     [IO.File]::WriteAllText($temporary, $config, [Text.UTF8Encoding]::new($false))
     [IO.File]::Replace($temporary, $configFile, [NullString]::Value)
-    Write-Output 'Added missing JWT keys. Existing credentials preserved.'
+    Write-Output 'Added missing settings. Existing credentials preserved.'
 } else {
     $stream = [IO.File]::Open($configFile, [IO.FileMode]::CreateNew)
     try {

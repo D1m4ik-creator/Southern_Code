@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	Admin   = "admin"
 	Mentor  = "mentor"
 	Trainee = "trainee"
 
