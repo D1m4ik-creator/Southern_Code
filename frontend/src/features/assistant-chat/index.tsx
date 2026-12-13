@@ -5,15 +5,15 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ArrowUp, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { api, errorMessage, json } from "@/shared/api/client";
 import type { Stage, Task, Schema } from "@/shared/api/types";
-import { Badge, Button, ErrorState, Textarea } from "@/shared/ui";
+import { Badge, Button, ErrorState } from "@/shared/ui";
 import { DocumentButton } from "@/shared/ui/document-button";
-import { Select } from "@/shared/ui/select";
-import { submitMessageOnEnter } from "@/shared/lib/chat-keyboard";
+import { PromptBar } from "@/shared/ui/react-bits/PromptBar";
+import LatticeLoader from "@/shared/ui/react-bits/LatticeLoader";
 export function AssistantChat({ task, stage }: { task: Task; stage: Stage }) {
   const [question, setQuestion] = useState(""),
     [documentId, setDocumentId] = useState("");
@@ -87,24 +87,27 @@ export function AssistantChat({ task, stage }: { task: Task; stage: Stage }) {
             retry={() => void history.refetch()}
           />
         )}
-        {!turns.length && !history.isPending && !history.isError && (
-          <div className="chat-welcome">
-            <Sparkles size={27} />
-            <h3>Разберёмся вместе</h3>
-            <p>
-              Задайте вопрос по текущему этапу. Помощник учитывает инструкции и
-              документы задания.
-            </p>
-            <button
-              className="suggestion"
-              onClick={() =>
-                setQuestion("Как обосновать результат этого этапа?")
-              }
-            >
-              Как обосновать результат?
-            </button>
-          </div>
-        )}
+        {!turns.length &&
+          !history.isPending &&
+          !history.isError &&
+          !send.isPending && (
+            <div className="chat-welcome">
+              <Sparkles size={27} />
+              <h3>Разберёмся вместе</h3>
+              <p>
+                Задайте вопрос по текущему этапу. Помощник учитывает инструкции
+                и документы задания.
+              </p>
+              <button
+                className="suggestion"
+                onClick={() =>
+                  setQuestion("Как обосновать результат этого этапа?")
+                }
+              >
+                Как обосновать результат?
+              </button>
+            </div>
+          )}
         {turns.map((turn) => (
           <div className="chat-turn" key={turn.id}>
             <div className="chat-question">{turn.question}</div>
@@ -135,67 +138,26 @@ export function AssistantChat({ task, stage }: { task: Task; stage: Stage }) {
         ))}
         {send.isPending && (
           <div className="chat-thinking">
-            <span className="thinking-dots">•••</span>Помощник готовит ответ…
+            <LatticeLoader
+              label="Помощник готовит ответ…"
+              color="var(--accent)"
+              fontSize={11}
+              cellSize={5}
+            />
           </div>
         )}
       </div>
-      <form
-        className="chat-composer"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (question.trim() && !send.isPending && stage.status !== "locked")
-            send.mutate();
-        }}
-      >
-        <Select
-          label="Контекст вопроса"
-          value={documentId}
-          onValueChange={setDocumentId}
-          options={[
-            { value: "", label: "Все документы задания" },
-            ...Array.from(
-              new Map(
-                sources.map((source) => [
-                  source.id,
-                  { value: source.id, label: source.label },
-                ]),
-              ).values(),
-            ),
-          ]}
-        />
-        <Textarea
-          aria-label="Вопрос помощнику"
-          placeholder="Вопрос по текущему этапу…"
-          maxLength={3000}
+      <div className="chat-composer">
+        <PromptBar
           value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          onKeyDown={(e) =>
-            submitMessageOnEnter(e, () => {
-              if (
-                question.trim() &&
-                !send.isPending &&
-                stage.status !== "locked"
-              )
-                send.mutate();
-            })
-          }
+          onChange={setQuestion}
+          documentId={documentId}
+          onDocumentChange={setDocumentId}
+          sources={sources}
+          onSubmit={() => send.mutate()}
+          busy={send.isPending}
+          disabled={stage.status === "locked"}
         />
-        <div className="chat-composer-actions">
-          <small className="muted">
-            Enter — отправить
-            <br />
-            Shift + Enter — новая строка
-          </small>
-          <Button
-            type="submit"
-            className="icon-button"
-            aria-label="Отправить вопрос"
-            busy={send.isPending}
-            disabled={!question.trim() || stage.status === "locked"}
-          >
-            <ArrowUp size={19} />
-          </Button>
-        </div>
         {send.isError && (
           <p className="field-error" role="alert">
             {errorMessage(send.error)} Вопрос сохранён в поле.
@@ -204,7 +166,7 @@ export function AssistantChat({ task, stage }: { task: Task; stage: Stage }) {
         <small className="chat-privacy">
           Диалог виден только вам. Общие комментарии находятся в задании.
         </small>
-      </form>
+      </div>
     </section>
   );
 }

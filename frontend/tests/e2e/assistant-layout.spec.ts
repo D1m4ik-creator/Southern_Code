@@ -18,9 +18,9 @@ test("длинное название документа не растягива
   await page.getByRole("option", { name: source, exact: true }).click();
   const bounds = await panel.boundingBox();
   for (const selector of [
-    ".select-trigger",
+    ".prompt-bar",
     "textarea",
-    ".chat-composer-actions",
+    ".prompt-bar__bar",
     ".chat-privacy",
   ]) {
     const element = await panel
@@ -32,7 +32,7 @@ test("длинное название документа не растягива
       bounds!.x + bounds!.width - 12,
     );
   }
-  const value = panel.locator(".select-value");
+  const value = panel.locator(".prompt-bar__chip-name");
   await expect(value).toHaveCSS("text-overflow", "ellipsis");
   expect(
     await value.evaluate(
