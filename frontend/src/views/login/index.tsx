@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useTheme } from "next-themes";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, LockKeyhole } from "lucide-react";
+import { Eye, EyeOff, Moon, Sun } from "lucide-react";
 import { useSession, sessionKey } from "@/entities/user";
 import {
   api,
@@ -17,6 +18,10 @@ import {
 import type { Schema } from "@/shared/api/types";
 import { safeNext } from "@/shared/lib/utils";
 import { Button, Field, Input } from "@/shared/ui";
+import { GradientBlinds } from "@/shared/ui/gradient-blinds";
+import "./auth.css";
+
+const GRADIENT_COLORS = ["#101214", "#00a442", "#b0f2c8"];
 const schema = z.object({
   login: z
     .string()
@@ -28,6 +33,8 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 export function LoginView() {
+  const [showPassword, setShowPassword] = useState(false);
+  const { resolvedTheme, setTheme } = useTheme();
   const router = useRouter(),
     params = useSearchParams(),
     client = useQueryClient();
@@ -55,57 +62,59 @@ export function LoginView() {
     }
   }
   return (
-    <main className="login-page">
-      <section className="login-story">
-        <Link className="brand" href="/tasks">
+    <main className="auth-layout">
+      <aside className="auth-visual" aria-label="Техно — Гидропривод">
+        <div className="auth-visual__bg" aria-hidden="true">
+          <GradientBlinds
+            gradientColors={GRADIENT_COLORS}
+            angle={15}
+            noise={0.15}
+            blindCount={20}
+            blindMinWidth={40}
+            spotlightRadius={1}
+            spotlightSoftness={1.1}
+            spotlightOpacity={0.85}
+            mouseDampening={0.15}
+            shineDirection="left"
+            mixBlendMode="lighten"
+          />
+        </div>
+        <Link
+          className="brand auth-visual__brand"
+          href="/login"
+          aria-label="Техно — страница входа"
+        >
           <span className="brand-mark">Т</span>
           <span>
             <strong>Техно</strong>
             <small>Гидропривод</small>
           </span>
         </Link>
-        <div className="login-story-copy">
-          <span className="badge badge--green">Знания, которые работают</span>
-          <h1>
-            От чертежа —<br />к самостоятельному
-            <br />
-            решению.
-          </h1>
-          <p>
-            Рабочее пространство, где опыт наставника и помощь ИИ поддерживают
-            каждый шаг.
+        <div className="auth-visual__footer">
+          <p className="auth-visual__quote">
+            От чертежа — к самостоятельному решению.
           </p>
-          <div className="login-steps">
-            {[
-              "Понятные этапы и критерии",
-              "Помощь по документам задания",
-              "Обратная связь от наставника",
-            ].map((s) => (
-              <span key={s}>
-                <Check size={17} />
-                {s}
-              </span>
-            ))}
-          </div>
-        </div>
-        <div className="engineering-art" aria-hidden="true">
-          <div />
-          <div />
-          <div />
-          <i />
-          <i />
-        </div>
-        <small className="login-caption">
-          Платформа наставничества · Southern Code
-        </small>
-      </section>
-      <section className="login-form-area">
-        <div className="login-form">
-          <span className="login-icon">
-            <LockKeyhole size={23} />
+          <p className="auth-visual__wordmark">Техно</p>
+          <span className="auth-visual__caption">
+            Платформа наставничества · Гидропривод
           </span>
-          <h2>С возвращением</h2>
-          <p className="muted">Войдите в своё рабочее пространство.</p>
+        </div>
+      </aside>
+      <section className="auth-panel" aria-labelledby="auth-title">
+        <button
+          className="auth-theme-toggle"
+          type="button"
+          aria-label="Сменить тему"
+          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+        >
+          <Sun className="auth-theme-toggle__sun" size={18} />
+          <Moon className="auth-theme-toggle__moon" size={18} />
+        </button>
+        <div className="auth-card">
+          <h1 id="auth-title" className="auth-card__title">
+            С возвращением
+          </h1>
+          <p className="auth-card__subtitle">Войдите, чтобы продолжить</p>
           <form onSubmit={form.handleSubmit(submit)} noValidate>
             <Field
               label="Логин"
@@ -116,23 +125,42 @@ export function LoginView() {
                 id="login"
                 autoComplete="username"
                 autoCapitalize="none"
-                placeholder="Ваш логин"
+                placeholder="Логин"
                 {...form.register("login")}
               />
             </Field>
-            <Field
-              label="Пароль"
-              htmlFor="password"
-              error={form.formState.errors.password?.message}
-            >
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Введите пароль"
-                {...form.register("password")}
-              />
-            </Field>
+            <div className="field">
+              <label htmlFor="password">Пароль</label>
+              <div className="auth-password">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="Пароль"
+                  aria-invalid={!!form.formState.errors.password}
+                  aria-describedby={
+                    form.formState.errors.password ? "password-hint" : undefined
+                  }
+                  {...form.register("password")}
+                />
+                <button
+                  type="button"
+                  className="auth-password__toggle"
+                  aria-label={
+                    showPassword ? "Скрыть пароль" : "Показать пароль"
+                  }
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                >
+                  {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                </button>
+              </div>
+              {form.formState.errors.password && (
+                <small id="password-hint" className="field-error" role="alert">
+                  {form.formState.errors.password.message}
+                </small>
+              )}
+            </div>
             {form.formState.errors.root && (
               <p className="field-error" role="alert">
                 {form.formState.errors.root.message}
@@ -141,16 +169,16 @@ export function LoginView() {
             <Button
               type="submit"
               busy={form.formState.isSubmitting}
-              className="full-width"
+              className="auth-submit"
             >
               Войти
-              <ArrowRight size={17} />
             </Button>
           </form>
-          <p className="login-help">
+          <p className="auth-help">
             Учётную запись выдаёт наставник или администратор платформы.
           </p>
         </div>
+        <span className="auth-panel__footer">Southern Code · Техно</span>
       </section>
     </main>
   );
