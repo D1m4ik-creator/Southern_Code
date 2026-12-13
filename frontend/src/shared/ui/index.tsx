@@ -1,6 +1,8 @@
 "use client";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { LoaderCircle, AlertCircle, FolderOpen, X } from "lucide-react";
+import { AlertCircle, FolderOpen, X } from "lucide-react";
+import StatusMark from "./react-bits/StatusMark";
+import LatticeLoader from "./react-bits/LatticeLoader";
 import {
   cloneElement,
   isValidElement,
@@ -32,7 +34,11 @@ export const Button = forwardRef<
       aria-busy={busy || undefined}
       {...props}
     >
-      {busy && <LoaderCircle size={16} className="spin" />}
+      {busy && (
+        <span aria-hidden="true" className="button-progress">
+          <StatusMark status="running" size={16} />
+        </span>
+      )}
       {children}
     </button>
   );
@@ -121,9 +127,13 @@ export function Badge({
 }
 export function Spinner({ label = "Загружаем…" }: { label?: string }) {
   return (
-    <div className="loading-state" role="status">
-      <LoaderCircle className="spin" size={24} />
-      <span>{label}</span>
+    <div className="loading-state">
+      <LatticeLoader
+        label={label}
+        color="var(--accent)"
+        fontSize={13}
+        showTimer={false}
+      />
     </div>
   );
 }

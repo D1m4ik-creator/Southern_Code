@@ -10,6 +10,7 @@ import { downloadResponse } from "@/shared/lib/download-response";
 import { runNavigationGuards } from "@/shared/lib/navigation-guards";
 import { Button, Modal } from "@/shared/ui";
 import { Select } from "@/shared/ui/select";
+import LatticeLoader from "@/shared/ui/react-bits/LatticeLoader";
 
 export function TaskReport({ task }: { task: Task }) {
   const [open, setOpen] = useState(false),
@@ -101,9 +102,11 @@ export function TaskReport({ task }: { task: Task }) {
             </p>
           )}
           {busy && (
-            <p className="muted" role="status">
-              Готовим файл, пожалуйста, подождите…
-            </p>
+            <LatticeLoader
+              label="Готовим файл, пожалуйста, подождите…"
+              color="var(--accent)"
+              fontSize={12}
+            />
           )}
           {error && (
             <p className="field-error" role="alert">

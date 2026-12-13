@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import { sessionKey } from "@/entities/user";
+import StatusMark from "@/shared/ui/react-bits/StatusMark";
 
 function SessionEvents({ client }: { client: QueryClient }) {
   const router = useRouter();
@@ -51,7 +52,24 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <QueryClientProvider client={client}>
         <SessionEvents client={client} />
         {children}
-        <Toaster richColors closeButton position="bottom-right" />
+        <Toaster
+          closeButton
+          position="bottom-right"
+          icons={{
+            success: <StatusMark status="done" size={21} />,
+            error: <StatusMark status="failed" size={21} />,
+            loading: <StatusMark status="running" size={21} />,
+          }}
+          toastOptions={{
+            className: "app-toast",
+            style: {
+              background: "var(--surface)",
+              color: "var(--foreground)",
+              border: "1px solid var(--border)",
+              borderRadius: "16px",
+            },
+          }}
+        />
       </QueryClientProvider>
     </ThemeProvider>
   );

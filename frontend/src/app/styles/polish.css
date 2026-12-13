@@ -8,6 +8,69 @@
     transform: translateY(0);
   }
 }
+.chat-composer .prompt-bar__input {
+  min-height: 52px;
+  max-height: 132px;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+}
+.chat-composer .prompt-bar .prompt-bar__source {
+  width: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0;
+  flex-basis: 32px;
+}
+.save-indicator .call-chip {
+  max-width: 100%;
+}
+.call-chip__name,
+.call-chip__arg {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.call-chip[data-status="error"] {
+  cursor: default;
+}
+.chat-thinking .lattice-loader {
+  max-width: 100%;
+}
+.lattice-loader__label {
+  min-width: 0;
+}
+.app-toast [data-icon] {
+  width: 22px;
+  height: 22px;
+}
+.button-progress {
+  display: inline-flex;
+  align-items: center;
+}
+.app-toast [data-close-button] {
+  color: var(--muted);
+  background: var(--panel);
+  border-color: var(--border);
+}
+@media (pointer: coarse) {
+  .chat-composer .prompt-bar__input {
+    font-size: 16px;
+  }
+  .chat-composer .prompt-bar .prompt-bar__source {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    flex-basis: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lattice-loader .lattice-loader__cell {
+    animation: none !important;
+  }
+}
 html[data-theme-reveal],
 html[data-theme-reveal] *,
 html[data-theme-reveal] *::before,

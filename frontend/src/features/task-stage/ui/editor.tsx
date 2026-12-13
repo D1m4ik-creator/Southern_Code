@@ -4,7 +4,6 @@ import { useForm, useWatch } from "react-hook-form";
 import {
   Check,
   CircleAlert,
-  CloudCheck,
   FilePlus2,
   HelpCircle,
   Paperclip,
@@ -20,6 +19,7 @@ import { DocumentButton } from "@/shared/ui/document-button";
 import { fileSize } from "@/shared/lib/utils";
 import { registerNavigationGuard } from "@/shared/lib/navigation-guards";
 import { useTaskActions } from "@/entities/task";
+import CallChip from "@/shared/ui/react-bits/CallChip";
 
 type Values = { values: string[] };
 export function StageEditor({ task, stage }: { task: Task; stage: Stage }) {
@@ -374,15 +374,27 @@ export function StageEditor({ task, stage }: { task: Task; stage: Stage }) {
             </div>
           </div>
         )}
-        <div className="save-indicator" role="status">
-          <CloudCheck size={15} />
-          {saveState === "saved"
-            ? "Черновик сохранён автоматически"
-            : saveState === "saving"
-              ? "Сохраняем изменения…"
-              : saveState === "dirty"
-                ? "Есть несохранённые изменения"
-                : "Не удалось сохранить черновик"}
+        <div className="save-indicator">
+          <CallChip
+            status={
+              saveState === "saved"
+                ? "done"
+                : saveState === "saving"
+                  ? "running"
+                  : saveState === "dirty"
+                    ? "idle"
+                    : "error"
+            }
+            name={
+              saveState === "saved"
+                ? "Черновик сохранён автоматически"
+                : saveState === "saving"
+                  ? "Сохраняем изменения…"
+                  : saveState === "dirty"
+                    ? "Есть несохранённые изменения"
+                    : "Не удалось сохранить черновик"
+            }
+          />
         </div>
         <div className="stage-actions">
           <Button
