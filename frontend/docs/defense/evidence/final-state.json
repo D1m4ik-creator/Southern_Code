@@ -1,0 +1,29 @@
+{
+  "id": "60d18873c50b1cb938fab443cb108290",
+  "title": "ДЕМО · Вал 1 · полный цикл и оценка ИИ",
+  "version": 27,
+  "completed_at": "2026-12-14T09:34:24.585862206Z",
+  "description": "Технический прогон прототипа на исходных материалах кейса. Демо-приёмка автоматизирована; инженерная экспертиза и замеры производительности на заводе не проводились. Размеры заготовки — учебное допущение, не утверждённый техпроцесс.",
+  "stages": [
+    {
+      "id": "requirements",
+      "status": "accepted",
+      "submissions": 2
+    },
+    {
+      "id": "blank",
+      "status": "accepted",
+      "submissions": 1
+    },
+    {
+      "id": "equipment",
+      "status": "accepted",
+      "submissions": 1
+    },
+    {
+      "id": "route",
+      "status": "accepted",
+      "submissions": 1
+    }
+  ]
+}

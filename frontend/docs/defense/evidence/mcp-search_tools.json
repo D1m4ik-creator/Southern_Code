@@ -1,0 +1,52 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"items\":[{\"kind\":\"tools\",\"text\":\"МЕТЧИК 2050 М10 глух. HSSE 6Н , шт\",\"source\":\"Лист1_cells.txt, строка 1230; Лист1!A1230:B1230 (local: tools.txt)\",\"quantity\":6},{\"kind\":\"tools\",\"text\":\"МЕТЧИК 4260 М10х1 ГЛ/ОТВ HSS-E VA TiN, шт\",\"source\":\"Лист1_cells.txt, строка 1241; Лист1!A1241:B1241 (local: tools.txt)\",\"quantity\":5},{\"kind\":\"tools\",\"text\":\"МЕТЧИК гаеч.М10х1,5, шт\",\"source\":\"Лист1_cells.txt, строка 1251; Лист1!A1251:B1251 (local: tools.txt)\",\"quantity\":3},{\"kind\":\"tools\",\"text\":\"МЕТЧИК E383 M10х1,0, шт\",\"source\":\"Лист1_cells.txt, строка 1263; Лист1!A1263:B1263 (local: tools.txt)\",\"quantity\":3},{\"kind\":\"tools\",\"text\":\"МЕТЧИК M10 Арт.5598, шт\",\"source\":\"Лист1_cells.txt, строка 1271; Лист1!A1271:B1271 (local: tools.txt)\",\"quantity\":3},{\"kind\":\"tools\",\"text\":\"МЕТЧИК М/Р ГЛ М10х1, шт\",\"source\":\"Лист1_cells.txt, строка 1315; Лист1!A1315:B1315 (local: tools.txt)\",\"quantity\":21}]}"
+      }
+    ],
+    "structuredContent": {
+      "items": [
+        {
+          "kind": "tools",
+          "text": "МЕТЧИК 2050 М10 глух. HSSE 6Н , шт",
+          "source": "Лист1_cells.txt, строка 1230; Лист1!A1230:B1230 (local: tools.txt)",
+          "quantity": 6
+        },
+        {
+          "kind": "tools",
+          "text": "МЕТЧИК 4260 М10х1 ГЛ/ОТВ HSS-E VA TiN, шт",
+          "source": "Лист1_cells.txt, строка 1241; Лист1!A1241:B1241 (local: tools.txt)",
+          "quantity": 5
+        },
+        {
+          "kind": "tools",
+          "text": "МЕТЧИК гаеч.М10х1,5, шт",
+          "source": "Лист1_cells.txt, строка 1251; Лист1!A1251:B1251 (local: tools.txt)",
+          "quantity": 3
+        },
+        {
+          "kind": "tools",
+          "text": "МЕТЧИК E383 M10х1,0, шт",
+          "source": "Лист1_cells.txt, строка 1263; Лист1!A1263:B1263 (local: tools.txt)",
+          "quantity": 3
+        },
+        {
+          "kind": "tools",
+          "text": "МЕТЧИК M10 Арт.5598, шт",
+          "source": "Лист1_cells.txt, строка 1271; Лист1!A1271:B1271 (local: tools.txt)",
+          "quantity": 3
+        },
+        {
+          "kind": "tools",
+          "text": "МЕТЧИК М/Р ГЛ М10х1, шт",
+          "source": "Лист1_cells.txt, строка 1315; Лист1!A1315:B1315 (local: tools.txt)",
+          "quantity": 21
+        }
+      ]
+    }
+  }
+}

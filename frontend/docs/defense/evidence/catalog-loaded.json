@@ -1,0 +1,8 @@
+{
+  "tools": 5187,
+  "equipment_pages": 17,
+  "tools_source": "local: tools.txt (Лист1_cells.txt)",
+  "equipment_source": "local: equipment.txt (Оборудование предприятия.txt)",
+  "handbook_pages": 0,
+  "capability_lines": 0
+}
