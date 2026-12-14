@@ -1,0 +1,451 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "ttlMs": 0,
+    "cacheScope": "public",
+    "tools": [
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Сравнить две отправленные версии этапа по полям и вложениям с решениями наставника. Черновики не включаются.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "task_id": {
+              "type": "string"
+            },
+            "stage_id": {
+              "type": "string"
+            },
+            "from": {
+              "type": ["null", "integer"],
+              "description": "Номер исходной сдачи начиная с 1; по умолчанию предпоследняя"
+            },
+            "to": {
+              "type": ["null", "integer"],
+              "description": "Номер итоговой сдачи начиная с 1; по умолчанию последняя"
+            }
+          },
+          "required": ["task_id", "stage_id"],
+          "additionalProperties": false
+        },
+        "name": "compare_versions"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        },
+        "description": "Назначить задание своему стажёру только по явной команде наставника. Перед назначением сверь логин и шаблон. Сохраняй request_id при повторе.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "trainee": {
+              "type": "string",
+              "description": "Логин из get_progress"
+            },
+            "template_id": {
+              "type": "string",
+              "description": "ID из list_templates"
+            },
+            "request_id": {
+              "type": "string",
+              "description": "Уникальный ключ назначения длиной 8–100 символов. При повторе запроса оставь тот же ключ."
+            }
+          },
+          "required": ["title", "trainee", "template_id", "request_id"],
+          "additionalProperties": false
+        },
+        "name": "create_task"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Подтверждённые учебные результаты стажёра с основаниями расчёта; это не аттестация квалификации.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "trainee": {
+              "type": "string",
+              "description": "Логин стажёра своей группы"
+            }
+          },
+          "required": ["trainee"],
+          "additionalProperties": false
+        },
+        "name": "get_competencies"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Карточка источников задания и доступное изображение технических требований.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "description": "Идентификатор задания из get_progress"
+            }
+          },
+          "required": ["task_id"],
+          "additionalProperties": false
+        },
+        "name": "get_drawing"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Найти оборудование и ограничения с номером страницы.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Модель, обозначение или ключевые слова"
+            }
+          },
+          "required": ["query"],
+          "additionalProperties": false
+        },
+        "name": "get_equipment"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Индивидуальный план и порядок заданий стажёра своей группы.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "trainee": {
+              "type": "string",
+              "description": "Логин стажёра своей группы"
+            }
+          },
+          "required": ["trainee"],
+          "additionalProperties": false
+        },
+        "name": "get_learning_path"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Очередь проверок, время и нагрузка наставника своей группы.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false
+        },
+        "name": "get_mentor_workload"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Прогресс стажёров, очередь на проверку и запросы помощи.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false
+        },
+        "name": "get_progress"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Рекомендации по обучению на основе проверенных работ стажёра своей группы.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "trainee": {
+              "type": "string",
+              "description": "Логин стажёра своей группы"
+            }
+          },
+          "required": ["trainee"],
+          "additionalProperties": false
+        },
+        "name": "get_recommendations"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Только повторные ошибки стажёра, подтверждённые решениями наставника.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "trainee": {
+              "type": "string",
+              "description": "Логин стажёра своей группы"
+            }
+          },
+          "required": ["trainee"],
+          "additionalProperties": false
+        },
+        "name": "get_recurring_errors"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Присланные версии этапа с проверками и решениями наставника.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "task_id": {
+              "type": "string"
+            },
+            "stage_id": {
+              "type": "string"
+            }
+          },
+          "required": ["task_id", "stage_id"],
+          "additionalProperties": false
+        },
+        "name": "get_submission"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Открыть изображение или документ из отправленной на проверку работы.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "task_id": {
+              "type": "string"
+            },
+            "file_id": {
+              "type": "string"
+            }
+          },
+          "required": ["task_id", "file_id"],
+          "additionalProperties": false
+        },
+        "name": "get_submission_image"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Задание, инструкции, исходные требования, журнал обсуждения и версии работ.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "description": "Идентификатор задания из get_progress"
+            }
+          },
+          "required": ["task_id"],
+          "additionalProperties": false
+        },
+        "name": "get_task"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Доступные наставнику шаблоны для назначения заданий через create_task.",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false
+        },
+        "name": "list_templates"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        },
+        "description": "Сохранить закрытый черновик замечаний по последней версии. Публикацию и решение выполняет наставник в приложении.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "task_id": {
+              "type": "string"
+            },
+            "stage_id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer",
+              "description": "Текущая версия карточки"
+            },
+            "submission_id": {
+              "type": "string",
+              "description": "ID последней отправки стажёра"
+            },
+            "text": {
+              "type": "string",
+              "description": "Замечания и рекомендации наставнику на русском языке"
+            }
+          },
+          "required": [
+            "task_id",
+            "stage_id",
+            "version",
+            "submission_id",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "name": "save_feedback"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Найти строки из описания возможностей предприятия.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Модель, обозначение или ключевые слова"
+            }
+          },
+          "required": ["query"],
+          "additionalProperties": false
+        },
+        "name": "search_capabilities"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Найти фрагменты учебного пособия и номера страниц.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Модель, обозначение или ключевые слова"
+            }
+          },
+          "required": ["query"],
+          "additionalProperties": false
+        },
+        "name": "search_handbook"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Поиск по базе знаний своей группы; до 10 статей с источниками.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Модель, обозначение или ключевые слова"
+            }
+          },
+          "required": ["query"],
+          "additionalProperties": false
+        },
+        "name": "search_knowledge"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": true
+        },
+        "description": "Найти позиции склада, остатки и ячейки. Совместимость проверяет специалист.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Модель, обозначение или ключевые слова"
+            }
+          },
+          "required": ["query"],
+          "additionalProperties": false
+        },
+        "name": "search_tools"
+      },
+      {
+        "annotations": {
+          "idempotentHint": false,
+          "openWorldHint": false,
+          "readOnlyHint": false
+        },
+        "description": "Изменить цель и порядок заданий по явной команде наставника. Сначала получи текущую версию плана. При конфликте покажи изменения наставнику.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "trainee": {
+              "type": "string",
+              "description": "Логин из get_progress"
+            },
+            "version": {
+              "type": "integer",
+              "description": "Текущая версия плана из get_learning_path. Для первого сохранения 0."
+            },
+            "goal": {
+              "type": "string"
+            },
+            "task_ids": {
+              "type": ["null", "array"],
+              "items": {
+                "type": "string"
+              },
+              "description": "Приоритетные задания по порядку. Пустой массив снимает приоритеты."
+            }
+          },
+          "required": ["trainee", "version", "goal", "task_ids"],
+          "additionalProperties": false
+        },
+        "name": "update_learning_plan"
+      }
+    ]
+  }
+}

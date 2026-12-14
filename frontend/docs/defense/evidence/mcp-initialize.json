@@ -1,0 +1,17 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "capabilities": {
+      "logging": {},
+      "tools": {
+        "listChanged": true
+      }
+    },
+    "protocolVersion": "2025-03-26",
+    "serverInfo": {
+      "name": "southern-code",
+      "version": "1.1.0"
+    }
+  }
+}

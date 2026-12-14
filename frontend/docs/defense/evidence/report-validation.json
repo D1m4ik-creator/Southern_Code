@@ -1,0 +1,15 @@
+[
+  {
+    "format": "docx",
+    "elapsed_seconds": 21.14,
+    "bytes": 7691,
+    "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  },
+  {
+    "format": "pdf",
+    "elapsed_seconds": 57.18,
+    "bytes": 47080,
+    "content_type": "application/pdf",
+    "pages": 4
+  }
+]
