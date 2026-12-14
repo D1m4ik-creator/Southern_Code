@@ -50,6 +50,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (wrongWorkspace) router.replace(isAdmin ? "/admin" : "/tasks");
   }, [wrongWorkspace, isAdmin, router]);
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 801px)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMobile(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
   async function logout() {
     setLogoutBusy(true);
     try {
@@ -155,7 +163,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </p>
         </div>
         <ThemeToggle />
-        <Link href="/settings" className="profile">
+        <Link
+          href="/settings"
+          className="profile"
+          onClick={() => setMobile(false)}
+        >
           <span className="avatar">{initials(user.name)}</span>
           <span>
             <strong>{user.name}</strong>
@@ -186,6 +198,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           variant="ghost"
           className="icon-button"
           aria-label="Открыть меню"
+          aria-expanded={mobile}
+          aria-haspopup="dialog"
           onClick={() => setMobile(true)}
         >
           <Menu size={21} />
@@ -193,7 +207,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <span className="mobile-brand">FOOLSTACK</span>
         <span className="avatar avatar--small">{initials(user.name)}</span>
       </header>
-      <Modal open={mobile} onOpenChange={setMobile} title="Навигация">
+      <Modal open={mobile} onOpenChange={setMobile} title="Навигация" drawer>
         <div className="mobile-navigation">{navigation}</div>
       </Modal>
       <main id="main" className="app-main">

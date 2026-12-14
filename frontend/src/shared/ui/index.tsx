@@ -193,6 +193,7 @@ export function Modal({
   description,
   children,
   wide = false,
+  drawer = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -200,13 +201,18 @@ export function Modal({
   description?: string;
   children: ReactNode;
   wide?: boolean;
+  drawer?: boolean;
 }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="dialog-overlay" />
         <DialogPrimitive.Content
-          className={cn("dialog-content", wide && "dialog-content--wide")}
+          className={cn(
+            "dialog-content",
+            wide && "dialog-content--wide",
+            drawer && "dialog-content--drawer",
+          )}
           {...(description ? {} : { "aria-describedby": undefined })}
         >
           <header className="dialog-header">
