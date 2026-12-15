@@ -15,9 +15,9 @@ export function workspaceDestination(user: User, next = "/tasks") {
 export function useSession() {
   return useQuery({
     queryKey: sessionKey,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       try {
-        return await api<User>("/me");
+        return await api<User>("/me", { signal });
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) return null;
         throw error;

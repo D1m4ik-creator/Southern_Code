@@ -23,11 +23,16 @@ function SessionEvents({ client }: { client: QueryClient }) {
         ? new BroadcastChannel("southern-code:session")
         : null;
     if (channel)
-      channel.onmessage = () => {
-        client.clear();
+      channel.onmessage = async () => {
+        await client.cancelQueries();
+        client.removeQueries({
+          predicate: (query) => query.queryKey[0] !== sessionKey[0],
+        });
+        // Keep the observed session query attached. Reset puts protected screens
+        // into loading and fetches /me using the newly shared cookies.
+        await client.resetQueries({ queryKey: sessionKey, exact: true });
         router.replace("/tasks");
         router.refresh();
-        void client.refetchQueries({ queryKey: sessionKey });
       };
     window.addEventListener("southern-code:session-expired", expired);
     return () => {

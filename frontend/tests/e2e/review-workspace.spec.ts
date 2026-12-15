@@ -84,6 +84,8 @@ async function workspace(
           help: "Как подтвердить значение?",
         },
       ]);
+    if (path.endsWith("/notifications/summary"))
+      return send({ unread: read ? 0 : 1, last_id: 42 });
     if (path.endsWith("/notifications"))
       return send([
         {
@@ -377,7 +379,7 @@ test("оценка, пропущенная ошибка и подтвержде�
   const preview = page.getByRole("dialog", { name: "Чертёж.pdf", exact: true });
   await expect(preview.locator("canvas")).toBeVisible({ timeout: 30000 });
   await expect(
-    preview.getByLabel("Фрагмент, отмеченный наставником"),
+    preview.getByLabel("Выделенный фрагмент документа"),
   ).toBeInViewport();
   await expect(
     preview.getByText("Страница 1 из 4", { exact: true }),

@@ -17,7 +17,7 @@ function Highlight({ rect }: { rect?: number[] }) {
   return (
     <div
       className="document-highlight"
-      aria-label="Фрагмент, отмеченный наставником"
+      aria-label="Выделенный фрагмент документа"
       style={{
         left: `${rect[0] * 100}%`,
         top: `${rect[1] * 100}%`,

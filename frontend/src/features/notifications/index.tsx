@@ -9,6 +9,8 @@ import { Button, EmptyState, ErrorState, Modal, Spinner } from "@/shared/ui";
 import { NavigationLink as Link } from "@/shared/ui/navigation-link";
 import { formatDate } from "@/shared/lib/utils";
 
+import { useNotificationStream } from "./stream";
+
 type Notification = Schema<"TaskNotification">;
 const labels = {
   assigned: "Назначено задание",
@@ -28,10 +30,19 @@ export function Notifications() {
     [more, setMore] = useState(true);
   const query = useQuery({
     queryKey: key,
+    structuralSharing: (old, incoming) =>
+      [
+        ...new Map(
+          [
+            ...((old as Notification[]) ?? []),
+            ...(incoming as Notification[]),
+          ].map((item) => [item.id, item]),
+        ).values(),
+      ].sort((a, b) => b.id - a.id),
     refetchInterval: 15000,
     queryFn: async () => {
       const previous = client.getQueryData<Notification[]>(key) ?? [];
-      const known = new Set(previous.map((n) => n.id));
+      const oldest = previous.at(-1)?.id;
       const incoming: Notification[] = [];
       let before: number | undefined;
       while (true) {
@@ -42,20 +53,25 @@ export function Notifications() {
         if (
           !previous.length ||
           batch.length < 30 ||
-          batch.some((n) => known.has(n.id))
+          (oldest !== undefined && (batch.at(-1)?.id ?? Infinity) <= oldest)
         )
           break;
         const cursor = batch.at(-1)?.id;
         if (!cursor || cursor === before) break;
         before = cursor;
       }
-      return [
-        ...new Map([...previous, ...incoming].map((n) => [n.id, n])).values(),
-      ].sort((a, b) => b.id - a.id);
+      return incoming;
     },
   });
+  const summary = useQuery({
+    queryKey: ["notifications", "summary"],
+    queryFn: ({ signal }) =>
+      api<Schema<"NotificationSummary">>("/notifications/summary", { signal }),
+    refetchInterval: 15000,
+  });
+  useNotificationStream(summary.data?.last_id);
   const items = query.data ?? [],
-    unread = items.filter((n) => !n.read_at).length;
+    unread = summary.data?.unread ?? 0;
   async function loadMore() {
     const last = items.at(-1)?.id;
     if (!last) return;
@@ -88,6 +104,9 @@ export function Notifications() {
           n.id === item.id ? { ...n, read_at: new Date().toISOString() } : n,
         ),
       );
+      await client.invalidateQueries({
+        queryKey: ["notifications", "summary"],
+      });
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -114,6 +133,12 @@ export function Notifications() {
         title="Уведомления"
         description="Назначения, сдачи и решения по вашим заданиям."
       >
+        {summary.isError && (
+          <ErrorState
+            error={summary.error}
+            retry={() => void summary.refetch()}
+          />
+        )}
         {query.isPending ? (
           <Spinner />
         ) : query.isError ? (

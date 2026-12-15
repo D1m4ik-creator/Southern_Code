@@ -178,6 +178,13 @@ export async function mockApi(
         401,
       );
     if (path === "/me") return respond(route, user);
+    if (path === "/notifications/summary")
+      return respond(route, { unread: 0, last_id: 0 });
+    if (path === "/notifications/stream")
+      return route.fulfill({
+        contentType: "text/event-stream",
+        body: ": test\n\n",
+      });
     if (path === "/notifications" || path === "/review-queue")
       return respond(route, []);
     if (path.endsWith("/timer") && method === "GET")

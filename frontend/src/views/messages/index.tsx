@@ -21,31 +21,52 @@ function Conversation({ login, name }: { login: string; name: string }) {
   const [text, setText] = useState("");
   const key = ["messages", login];
   const bottom = useRef<HTMLDivElement>(null);
+  const received = useRef(0);
   const messages = useQuery({
     queryKey: key,
-    queryFn: async () => {
-      const previous = client.getQueryData<Schema<"Messages">>(key) ?? [];
-      const after = previous.length
-        ? Math.max(...previous.map((m) => m.id))
-        : undefined;
-      const incoming = await api<Schema<"Messages">>(
-        `/messages/${encodeURIComponent(login)}?limit=100${after ? `&after=${after}` : ""}`,
-      );
-      return [
-        ...new Map([...previous, ...incoming].map((m) => [m.id, m])).values(),
-      ].sort((a, b) => a.id - b.id);
+    queryFn: async ({ signal }) => {
+      // Only sequential GET pages advance the cursor. A POST response can have
+      // a higher ID than messages which this tab has not received yet.
+      let after = received.current;
+      const incoming: Schema<"Messages"> = [];
+      while (true) {
+        const batch = await api<Schema<"Messages">>(
+          `/messages/${encodeURIComponent(login)}?limit=100&after=${after}`,
+          { signal },
+        );
+        incoming.push(...batch);
+        const next = batch.at(-1)?.id ?? after;
+        if (next <= after || batch.length < 100) {
+          after = next;
+          break;
+        }
+        after = next;
+      }
+      received.current = after;
+      return incoming;
     },
+    // Merge at completion, against the current cache, including POST responses
+    // that arrived while this GET was pending.
+    structuralSharing: (old, incoming) =>
+      [
+        ...new Map(
+          [
+            ...((old as Schema<"Messages">) ?? []),
+            ...(incoming as Schema<"Messages">),
+          ].map((m) => [m.id, m]),
+        ).values(),
+      ].sort((a, b) => a.id - b.id),
     refetchInterval: 4000,
     refetchIntervalInBackground: false,
   });
   const send = useMutation({
-    mutationFn: () =>
+    mutationFn: (sent: string) =>
       api<Schema<"Message">>(
         `/messages/${encodeURIComponent(login)}`,
-        json("POST", { text: text.trim() }),
+        json("POST", { text: sent.trim() }),
       ),
-    onSuccess: (message) => {
-      setText("");
+    onSuccess: (message, sent) => {
+      setText((current) => (current === sent ? "" : current));
       client.setQueryData<Schema<"Messages">>(key, (old) =>
         [
           ...new Map([...(old ?? []), message].map((m) => [m.id, m])).values(),
@@ -100,7 +121,7 @@ function Conversation({ login, name }: { login: string; name: string }) {
         className="message-composer"
         onSubmit={(e) => {
           e.preventDefault();
-          if (text.trim() && !send.isPending) send.mutate();
+          if (text.trim() && !send.isPending) send.mutate(text);
         }}
       >
         <Textarea
@@ -112,7 +133,7 @@ function Conversation({ login, name }: { login: string; name: string }) {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) =>
             submitMessageOnEnter(e, () => {
-              if (text.trim() && !send.isPending) send.mutate();
+              if (text.trim() && !send.isPending) send.mutate(text);
             })
           }
         />

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, GraduationCap, Plus } from "lucide-react";
 import { useSession } from "@/entities/user";
-import { api, errorMessage, json } from "@/shared/api/client";
+import { api, ApiError, errorMessage, json } from "@/shared/api/client";
 import type { Schema } from "@/shared/api/types";
 import {
   Badge,
@@ -45,6 +45,10 @@ function LearningProfile({
           task_ids: ordered,
         } satisfies Schema<"PlanInput">),
       ),
+    onError: async (error) => {
+      if (error instanceof ApiError && error.status === 409)
+        await client.invalidateQueries({ queryKey: ["learning", login] });
+    },
     onSuccess: () => {
       setEdit(false);
       void client.invalidateQueries({ queryKey: ["learning", login] });
