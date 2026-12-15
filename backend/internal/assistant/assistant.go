@@ -23,6 +23,7 @@ type Engine struct {
 }
 
 var ErrProvider = errors.New("не удалось получить ответ GigaChat, повторите запрос")
+var ErrRateLimit = errors.New("Cloud.ru временно ограничил частоту запросов. Повторите попытку позже")
 var ErrOutput = errors.New("GigaChat вернул замечания без проверяемой привязки, повторите проверку")
 
 const policy = `Ты помогаешь стажёру разбираться в рабочем задании. Отвечай по-русски.
@@ -35,6 +36,7 @@ const policy = `Ты помогаешь стажёру разбираться в
 const checkPrompt = policy + `
 Проведи предварительное ревью текущего этапа. Сопоставь также приложенную работу с инструкцией.
 Ищи только дополнительные замечания, не повторяй автоматические проверки из rules.
+Пустые поля с optional=true допустимы. Не упоминай их отсутствие в итогах и замечаниях. Проверяй их только при наличии ответа.
 Верни только JSON вида {"summary":"краткий итог","findings":[{"field":"ID поля текущего этапа","message":"что проверить, в чём расхождение и как его уточнить","source":"один ID из sources"}]}.
 Все три поля замечания обязательны. Для схемы укажи поле result и ссылку на критерии этапа. Если дополнительных замечаний нет, верни пустой массив. До 8 замечаний.`
 
@@ -207,6 +209,10 @@ func (e Engine) call(ctx context.Context, system string, b brief, history []ment
 			llm.Message{Role: "assistant", Content: mentor.Short(history[i].Answer, 1000)})
 	}
 	messages = append(messages, llm.Message{Role: "user", Content: string(payload)})
+	return e.complete(ctx, messages, files)
+}
+
+func (e Engine) complete(ctx context.Context, messages []llm.Message, files []llm.File) (string, error) {
 	response, err := e.Model.CompleteWithFiles(ctx, messages, files)
 	if err != nil {
 		// Only log HTTP status from the client. Never log the prompt or a provider response.
@@ -216,6 +222,9 @@ func (e Engine) call(ctx context.Context, system string, b brief, history []ment
 		var httpErr *llm.HTTPError
 		if errors.As(err, &httpErr) {
 			slog.Warn("GigaChat", "operation", httpErr.Operation, "status", httpErr.StatusCode)
+			if httpErr.Operation == "cloud_completion" && httpErr.StatusCode == 429 {
+				return "", ErrRateLimit
+			}
 			if httpErr.Operation == "cloud_completion" && httpErr.StatusCode == 402 {
 				return "", fmt.Errorf("%w: Cloud.ru вернул 402, проверьте оплату и доступность модели в проекте", ErrProvider)
 			}
@@ -267,7 +276,14 @@ func (e Engine) Check(ctx context.Context, t *mentor.Task, s *mentor.Stage, file
 		!mentor.ValidText(result.Summary, 2000) || result.Findings == nil || len(result.Findings) > 8 {
 		return mentor.Check{}, ErrOutput
 	}
+	filtered := false
 	for i, f := range result.Findings {
+		if slices.ContainsFunc(s.Fields, func(field mentor.Field) bool {
+			return field.ID == f.Field && field.Optional && strings.TrimSpace(s.Draft.Fields[field.ID]) == ""
+		}) {
+			filtered = true
+			continue
+		}
 		if !slices.ContainsFunc(b.Sources, func(src mentor.Source) bool { return src.ID == f.Source }) ||
 			!slices.ContainsFunc(s.Fields, func(field mentor.Field) bool { return field.ID == f.Field }) ||
 			!mentor.ValidText(f.Message, 1200) || strings.TrimSpace(f.Message) == "" {
@@ -277,6 +293,9 @@ func (e Engine) Check(ctx context.Context, t *mentor.Task, s *mentor.Stage, file
 			Message: f.Message, Source: f.Source, Fragment: mentor.Short(s.Draft.Fields[f.Field], 300)})
 	}
 	check.Summary = result.Summary
+	if filtered {
+		check.Summary = fmt.Sprintf("Проверка завершена. Замечаний для рассмотрения: %d.", len(check.Findings))
+	}
 	check.Mode = "gigachat"
 	check.Sources = b.Sources
 	check.CheckedAt = time.Now().UTC()

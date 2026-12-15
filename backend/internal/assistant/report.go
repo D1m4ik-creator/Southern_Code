@@ -58,12 +58,15 @@ func (e Engine) ReportSummary(ctx context.Context, t *mentor.Task) (string, erro
 	if err != nil {
 		return "", err
 	}
-	text, err := e.Model.CompleteWithFiles(ctx, []llm.Message{
+	text, err := e.complete(ctx, []llm.Message{
 		{Role: "system", Content: reportPrompt},
 		{Role: "user", Content: string(data)},
 	}, nil)
 	text = strings.TrimSpace(text)
-	if err != nil || text == "" || !mentor.ValidText(text, 12000) {
+	if err != nil {
+		return "", err
+	}
+	if text == "" || !mentor.ValidText(text, 12000) {
 		return "", ErrProvider
 	}
 	return text, nil

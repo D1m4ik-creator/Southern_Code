@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -92,7 +93,27 @@ func (c *Cloud) CompleteWithFiles(ctx context.Context, messages []Message, files
 		return "", errors.New("cloud.ru: cannot encode messages")
 	}
 	var result completion
-	err = c.client.request(ctx, "cloud_completion", c.endpoint, "Bearer "+c.key, "application/json", payload, &result)
+	for attempt := 0; ; attempt++ {
+		err = c.client.request(ctx, "cloud_completion", c.endpoint, "Bearer "+c.key, "application/json", payload, &result)
+		var status *HTTPError
+		if attempt >= 2 || !errors.As(err, &status) || status.StatusCode != http.StatusTooManyRequests {
+			break
+		}
+		delay := time.Duration(10<<attempt) * time.Second
+		if n, parseErr := strconv.ParseUint(status.RetryAfter, 10, 32); parseErr == nil {
+			delay = time.Duration(n) * time.Second
+		} else if at, parseErr := http.ParseTime(status.RetryAfter); parseErr == nil {
+			delay = max(0, time.Until(at))
+		}
+		if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= delay {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(delay):
+		}
+	}
 	if err != nil {
 		return "", err
 	}

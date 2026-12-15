@@ -302,7 +302,7 @@ func (c *Client) request(ctx context.Context, operation, endpoint, auth, content
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return &HTTPError{Operation: operation, StatusCode: response.StatusCode}
+		return &HTTPError{Operation: operation, StatusCode: response.StatusCode, RetryAfter: response.Header.Get("Retry-After")}
 	}
 	// The file-delete endpoint guarantees HTTP 200 without a response schema.
 	if result == nil {

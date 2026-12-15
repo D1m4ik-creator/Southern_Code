@@ -309,8 +309,8 @@ func (t *Task) Review(s *Stage, in ReviewInput, now time.Time) error {
 		if verdict != "confirm" && verdict != "dismiss" {
 			return Invalid("для каждого замечания укажите confirm или dismiss")
 		}
-		if verdict == "confirm" && in.Decision == Accepted && in.Comment == "" {
-			return Invalid("поясните принятие этапа с подтверждёнными замечаниями")
+		if verdict == "confirm" && in.Decision == Accepted {
+			return Invalid("есть подтверждённые ошибки, верните этап на доработку с комментарием")
 		}
 	}
 	if t.Part.ID == "shaft-2" && s.ID == "requirements" && in.Decision == Accepted {

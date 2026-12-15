@@ -78,6 +78,9 @@ func TestRevisionAndGate(t *testing.T) {
 		t.Error("missing verdicts")
 	}
 	review := ReviewInput{Decision: Changes, Findings: ratings(sub.Check)}
+	if err := task.Review(step, ReviewInput{Decision: Accepted, Findings: review.Findings, Comment: "Принято"}, time.Now()); !errors.Is(err, ErrInvalid) || step.Status != InReview {
+		t.Fatal("confirmed errors must prevent acceptance even with a comment")
+	}
 	if err := task.Review(step, review, time.Now()); !errors.Is(err, ErrInvalid) {
 		t.Error("missing comment")
 	}

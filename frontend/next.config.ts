@@ -6,6 +6,7 @@ const backend = (process.env.BACKEND_URL ?? "http://127.0.0.1:18080").replace(
 );
 const config: NextConfig = {
   devIndicators: false,
+  experimental: { proxyTimeout: 125_000 },
   output: "standalone",
   poweredByHeader: false,
   async rewrites() {

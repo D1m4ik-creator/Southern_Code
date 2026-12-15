@@ -125,6 +125,10 @@ test("наставник оценивает все замечания перед
   await page
     .getByLabel("Комментарий стажёру", { exact: false })
     .fill("Точность проверена по паспорту станка.");
+  await expect(
+    page.getByRole("button", { name: "Принять этап…", exact: true }),
+  ).toBeDisabled();
+  await page.getByLabel("Отклонить", { exact: true }).check();
   await page
     .getByRole("button", { name: "Принять этап…", exact: true })
     .click();
@@ -133,7 +137,7 @@ test("наставник оценивает все замечания перед
     .click();
   await expect(page.getByText("Этап принят", { exact: true })).toBeVisible();
   const review = mock.requests.find((r) => r.path.endsWith("/review"));
-  expect(review?.body?.findings).toEqual({ "actual-ai-id": "confirm" });
+  expect(review?.body?.findings).toEqual({ "actual-ai-id": "dismiss" });
   expect(mock.getTask().stages[1].status).toBe("working");
 });
 test("конфликт версии сохраняет введённый текст и не повторяет запись автоматически", async ({

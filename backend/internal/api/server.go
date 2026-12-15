@@ -97,7 +97,7 @@ func New(cfg Config) http.Handler {
 	register("PUT", "/notifications/{id}/read", srv.readNotification)
 	register("GET", "/tasks/{task}", srv.task)
 	register("GET", "/tasks/{task}/export", srv.export)
- register("POST", "/tasks/{task}/report", srv.report)
+	register("POST", "/tasks/{task}/report", srv.report)
 	register("PUT", "/tasks/{task}/variant", srv.variant)
 	register("POST", "/tasks/{task}/files", srv.upload)
 	register("GET", "/tasks/{task}/files/{file}", srv.download)
@@ -180,6 +180,8 @@ func handleError(w http.ResponseWriter, err error) {
 		fail(w, 400, "bad_request", err.Error())
 	case errors.Is(err, errSize):
 		fail(w, 413, "too_large", err.Error())
+	case errors.Is(err, assistant.ErrRateLimit):
+		fail(w, 429, "rate_limited", err.Error())
 	case errors.Is(err, errLimit):
 		w.Header().Set("Retry-After", "2")
 		fail(w, 429, "rate_limited", err.Error())

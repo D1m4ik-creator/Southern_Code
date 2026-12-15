@@ -2068,7 +2068,7 @@ export interface components {
       version: components["schemas"]["Version"];
       /** @enum {string} */
       decision: "accepted" | "changes_requested";
-      /** @description Непустой при changes_requested; также при accepted с confirm. При use_feedback добавляется feedback_draft; итог до 6000 символов. */
+      /** @description Обязателен при changes_requested. При наличии confirm решение accepted запрещено (422). При use_feedback добавляется feedback_draft; итог до 6000 символов. */
       comment?: string;
       /** @description Обязательная карта: для КАЖДОГО замечания последней отправки его id → confirm/dismiss. Ровно те же ключи; без лишних и пропущенных. Если замечаний нет, передайте {}. */
       findings: {
@@ -2085,7 +2085,7 @@ export interface components {
     Review: {
       /** @enum {string} */
       decision: "accepted" | "changes_requested";
-      /** @description Непустой при changes_requested; также при accepted с confirm. При use_feedback добавляется feedback_draft; итог до 6000 символов. */
+      /** @description Обязателен при changes_requested. При наличии confirm решение accepted запрещено (422). При use_feedback добавляется feedback_draft; итог до 6000 символов. */
       comment: string;
       /** @description Обязательная карта: для КАЖДОГО замечания последней отправки его id → confirm/dismiss. Ровно те же ключи; без лишних и пропущенных. Если замечаний нет, передайте {}. */
       findings: {

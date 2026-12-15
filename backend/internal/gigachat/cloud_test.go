@@ -12,6 +12,48 @@ import (
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/llm"
 )
 
+func TestCloudRetryRespectsDeadline(t *testing.T) {
+	var count atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		count.Add(1)
+		w.Header().Set("Retry-After", "120")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer server.Close()
+	c, _ := NewCloud("mock-foundation-token")
+	c.endpoint = server.URL
+	_, err := c.CompleteWithFiles(t.Context(), []Message{{Role: "user", Content: "demo"}}, nil)
+	var status *HTTPError
+	if !errors.As(err, &status) || status.StatusCode != 429 || count.Load() != 1 {
+		t.Fatal(err, count.Load())
+	}
+}
+
+func TestCloudRetryLimit(t *testing.T) {
+	for _, limited := range []int32{1, 3} {
+		var count atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if count.Add(1) <= limited {
+				w.Header().Set("Retry-After", "0")
+				w.WriteHeader(429)
+				return
+			}
+			writeJSON(w, goodCompletion)
+		}))
+		defer server.Close()
+		c, _ := NewCloud("mock-foundation-token")
+		c.endpoint = server.URL
+		reply, err := c.CompleteWithFiles(t.Context(), []Message{{Role: "user", Content: "demo"}}, nil)
+		var status *HTTPError
+		if limited == 1 && (err != nil || reply != "Готово" || count.Load() != 2) {
+			t.Fatal(reply, err, count.Load())
+		}
+		if limited == 3 && (!errors.As(err, &status) || status.StatusCode != 429 || count.Load() != 3) {
+			t.Fatal(err, count.Load())
+		}
+	}
+}
+
 func TestCloudOnlyUsesSelectedFreeModel(t *testing.T) {
 	const key = "mock-foundation-token"
 	cloud, err := NewCloud(key)

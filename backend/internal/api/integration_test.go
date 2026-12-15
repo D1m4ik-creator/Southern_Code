@@ -175,6 +175,9 @@ func (w *webTest) review(t *mentor.Task, decision, comment string, fromMCP bool)
 	decisions := map[string]string{}
 	for _, finding := range t.Current().Latest().Check.Findings {
 		decisions[finding.ID] = "confirm"
+		if decision == mentor.Accepted {
+			decisions[finding.ID] = "dismiss"
+		}
 	}
 	w.mutate(t, "POST", "review", w.mentorToken, map[string]any{"decision": decision, "comment": comment, "use_feedback": fromMCP, "findings": decisions, "minutes": 2})
 }

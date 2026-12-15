@@ -54,6 +54,22 @@ func (s *stub) CompleteWithFiles(ctx context.Context, m []gigachat.Message, file
 	return s.reply, s.err
 }
 
+func TestSkipEmptyOptionalFinding(t *testing.T) {
+	task, _ := mentor.NewTask("Тема", "", mentor.Builtins()[0], mentor.User{Role: mentor.Mentor}, mentor.User{Role: mentor.Trainee}, time.Now())
+	step := task.Current()
+	step.Draft = &mentor.Work{Fields: map[string]string{"material": "45"}}
+	engine := Engine{Model: &stub{reply: `{"summary":"Заполните вопросы","findings":[{"field":"questions","message":"Пусто","source":"material"}]}`}}
+	for _, filled := range []bool{false, true} {
+		if filled {
+			step.Draft.Fields["questions"] = "Вопрос"
+		}
+		got, err := engine.Check(t.Context(), task, step, nil)
+		if err != nil || strings.Contains(got.Summary, "Заполните") != filled || (got.Findings[len(got.Findings)-1].Origin == "gigachat") != filled {
+			t.Fatal(got, err)
+		}
+	}
+}
+
 func TestModelContextAndValidation(t *testing.T) {
 	model := &stub{}
 	engine := Engine{Model: model}

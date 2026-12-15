@@ -23,6 +23,7 @@ type Model interface {
 }
 
 type HTTPError struct {
+	RetryAfter string
 	Operation  string
 	StatusCode int
 }

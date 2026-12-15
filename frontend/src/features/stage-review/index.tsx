@@ -102,7 +102,7 @@ export function StageReview({ task, stage }: { task: Task; stage: Stage }) {
         </div>
       )}
       <Field
-        label={`Комментарий стажёру${hasConfirmed ? " · обязателен при принятии" : ""}`}
+        label="Комментарий стажёру"
         htmlFor="review-comment"
       >
         <Textarea
@@ -157,15 +157,16 @@ export function StageReview({ task, stage }: { task: Task; stage: Stage }) {
           Вернуть на доработку…
         </Button>
         <Button
-          disabled={
-            !allEvaluated ||
-            actions.pending ||
-            (hasConfirmed && !comment.trim() && !useFeedback)
-          }
+          disabled={!allEvaluated || actions.pending || hasConfirmed}
           onClick={() => setChoice("accepted")}
         >
           Принять этап…
         </Button>
+        {hasConfirmed && (
+          <p className="muted small">
+            Есть подтверждённые ошибки. Верните этап на доработку с комментарием.
+          </p>
+        )}
       </div>
       <Modal
         open={choice !== null}

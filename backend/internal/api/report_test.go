@@ -15,11 +15,12 @@ import (
 type reportModel struct {
 	prompt string
 	answer string
+	err    error
 }
 
 func (m *reportModel) CompleteWithFiles(_ context.Context, messages []llm.Message, files []llm.File) (string, error) {
 	m.prompt = messages[len(messages)-1].Content
-	return m.answer, nil
+	return m.answer, m.err
 }
 
 func TestReportAPI(t *testing.T) {
@@ -83,4 +84,8 @@ func TestReportAPI(t *testing.T) {
 	}
 	model.answer = " "
 	w.request("POST", path, w.mentorToken, body, 502, nil)
+	model.err = &llm.HTTPError{Operation: "cloud_completion", StatusCode: 429}
+	if data := w.request("POST", path, w.mentorToken, body, 429, nil); !bytes.Contains(data, []byte("rate_limited")) {
+		t.Fatal("expected a rate limit error")
+	}
 }
