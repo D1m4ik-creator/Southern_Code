@@ -81,19 +81,50 @@
 .queue-entry blockquote p {
   margin: 6px 0 0;
 }
+/* One persistent notification trigger, outside desktop/mobile navigation. */
+.workspace-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  min-height: 42px;
+  margin-bottom: 8px;
+}
+.workspace-topbar .workspace-label {
+  margin-bottom: 0;
+}
 .notifications-trigger {
-  width: 100%;
-  justify-content: flex-start;
   position: relative;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.notifications-trigger:hover {
+  color: var(--accent);
+  background: var(--panel);
 }
 .notification-count {
-  margin-left: auto;
-  min-width: 23px;
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  border: 2px solid var(--background);
   border-radius: 20px;
-  padding: 1px 5px;
-  background: var(--soft);
-  color: var(--accent);
-  font-size: 11px;
+  padding: 0 4px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 650;
+  pointer-events: none;
 }
 .notification-list {
   display: grid;

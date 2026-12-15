@@ -156,7 +156,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         ))}
       </nav>
       <div className="sidebar-bottom">
-        {!isAdmin && <Notifications />}
         <div className="sidebar-note">
           <span className="status-dot" />
           <strong>
@@ -223,8 +222,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mobile-navigation">{navigation}</div>
       </Modal>
       <main id="main" className="app-main">
-        <div className="workspace-label">
-          Рабочее пространство <span>/</span> {roleLabels[user.role]}
+        <div className="workspace-topbar">
+          <div className="workspace-label">
+            Рабочее пространство <span>/</span> {roleLabels[user.role]}
+          </div>
+          {!isAdmin && <Notifications />}
         </div>
         {children}
       </main>

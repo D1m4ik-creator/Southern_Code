@@ -96,11 +96,11 @@ export function Notifications() {
       <Button
         variant="ghost"
         className="notifications-trigger"
+        title="Уведомления"
         aria-label={`Уведомления${unread ? `, непрочитанных: ${unread}` : ""}`}
         onClick={() => setOpen(true)}
       >
         <Bell size={18} />
-        <span>Уведомления</span>
         {unread > 0 && (
           <span className="notification-count">
             {unread > 99 ? "99+" : unread}
