@@ -7,7 +7,6 @@ import {
   Check,
   CheckCheck,
   ChevronLeft,
-  FileText,
   Lock,
   MessageSquare,
   Sparkles,
@@ -28,6 +27,8 @@ import { AssistantChat } from "@/features/assistant-chat";
 import { ReviewTimer } from "@/features/review-workspace/timer";
 import { StageEvidence } from "@/features/review-workspace/evidence";
 import { SubmissionComparison } from "@/features/review-workspace/comparison";
+import { TaskDeadline } from "@/features/task-deadline";
+import { TaskDocuments } from "@/features/task-documents";
 import { TaskReport } from "@/features/task-report";
 import { api, errorMessage } from "@/shared/api/client";
 import type { Schema, Stage, Task } from "@/shared/api/types";
@@ -210,6 +211,7 @@ export function TaskDetailsView({
           <Badge tone={statusTone(stage.status)}>
             {statusLabels[stage.status]}
           </Badge>
+          <TaskDeadline task={task} mentor={mentor} />
           <TaskReport task={task} />
           <Button
             variant="secondary"
@@ -489,50 +491,7 @@ export function TaskDetailsView({
                     )}
                   </details>
                 ))}
-                <h3>Загруженные документы</h3>
-                {docs.length ? (
-                  docs.map((d) => (
-                    <DocumentButton
-                      key={d.id}
-                      path={`/api/v1/tasks/${id}/files/${d.id}`}
-                      name={d.name}
-                    />
-                  ))
-                ) : (
-                  <p className="muted">Дополнительных документов пока нет.</p>
-                )}
-                {mentor &&
-                  !task.completed_at &&
-                  !task.stages[0]?.submissions.length && (
-                    <label className="upload-zone">
-                      <FileText size={20} />
-                      <span>
-                        <strong>Добавить исходный документ</strong>
-                        <small>PDF, PNG, JPEG, TXT или MD · до 8 МиБ</small>
-                      </span>
-                      <input
-                        className="sr-only"
-                        type="file"
-                        accept=".pdf,.png,.jpg,.jpeg,.txt,.md"
-                        disabled={actions.pending}
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          e.target.value = "";
-                          if (!file) return;
-                          if (file.size > 8388608) {
-                            toast.error("Размер файла — до 8 МиБ");
-                            return;
-                          }
-                          try {
-                            await actions.upload(file);
-                            toast.success("Документ добавлен");
-                          } catch (error) {
-                            toast.error(errorMessage(error));
-                          }
-                        }}
-                      />
-                    </label>
-                  )}
+                <TaskDocuments task={task} />
               </div>
             )}
             {tab === "evidence" && (

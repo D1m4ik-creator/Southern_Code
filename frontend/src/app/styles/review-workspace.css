@@ -376,3 +376,40 @@
     transform: none;
   }
 }
+
+.document-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.document-entry {
+  min-width: 0;
+}
+.document-hash {
+  overflow-wrap: anywhere;
+  display: block;
+  font-size: 11px;
+}
+.field-hints {
+  gap: 8px;
+}
+.field-hints > .button {
+  align-self: flex-start;
+  text-align: left;
+  white-space: normal;
+}
+.field-hints .notice {
+  margin: 0;
+}
+.task-documents fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .document-actions > .button {
+    width: 100%;
+  }
+}

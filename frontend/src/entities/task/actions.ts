@@ -108,6 +108,10 @@ export function useTaskActions(taskId: string) {
       fields: Record<string, string>,
       attachments: string[],
     ) => mutate(`${stagePath(stage)}/draft`, "PUT", { fields, attachments }),
+    deadline: (due_at: string | null) =>
+      mutate("/deadline", "PATCH", { due_at }),
+    hint: (stage: string, field: string) =>
+      mutate(`${stagePath(stage)}/hints`, "POST", { field }),
     check: (stage: string) => mutate(`${stagePath(stage)}/check`, "POST", {}),
     submit: (stage: string) => mutate(`${stagePath(stage)}/submit`, "POST", {}),
     review: (stage: string, input: Omit<Schema<"ReviewInput">, "version">) =>
@@ -118,10 +122,17 @@ export function useTaskActions(taskId: string) {
       mutate(`${stagePath(stage)}/help`, "PUT", { text }),
     variant: (variant: string, basis: string) =>
       mutate("/variant", "PUT", { variant, basis }),
-    upload: (file: File, stage?: string) => {
+    upload: (
+      file: File,
+      stage?: string,
+      revision?: string,
+      supersedes?: string,
+    ) => {
       const body = new FormData();
       body.set("file", file);
       if (stage) body.set("stage_id", stage);
+      if (revision) body.set("revision", revision);
+      if (supersedes) body.set("supersedes", supersedes);
       return mutate("/files", "POST", body);
     },
   };

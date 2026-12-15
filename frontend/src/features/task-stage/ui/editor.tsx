@@ -129,6 +129,18 @@ export function StageEditor({ task, stage }: { task: Task; stage: Stage }) {
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, []);
+  async function hint(field: string) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await flush();
+      await actions.hint(stage.id, field);
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function check() {
     if (values.every((v) => !v.trim()) && !attachments.length) {
       toast.error("Заполните результат или прикрепите файл.");
@@ -235,22 +247,55 @@ export function StageEditor({ task, stage }: { task: Task; stage: Stage }) {
         <fieldset disabled={busy || conflict}>
           <div className="stack">
             {stage.fields.map((field, i) => (
-              <Field
-                key={field.id}
-                label={`${field.label}${field.optional ? " · необязательно" : ""}`}
-                htmlFor={`field-${i}`}
-                hint={
-                  task.context.sources.find((s) => s.id === field.source)
-                    ?.reference
-                }
-              >
-                <Textarea
-                  id={`field-${i}`}
-                  rows={field.optional ? 2 : 3}
-                  placeholder="Опишите результат и его основание"
-                  {...form.register(`values.${i}`)}
-                />
-              </Field>
+              <div key={field.id} className="stack field-hints">
+                <Field
+                  label={`${field.label}${field.optional ? " · необязательно" : ""}`}
+                  htmlFor={`field-${i}`}
+                  hint={
+                    task.context.sources.find((s) => s.id === field.source)
+                      ?.reference
+                  }
+                >
+                  <Textarea
+                    id={`field-${i}`}
+                    rows={field.optional ? 2 : 3}
+                    placeholder="Опишите результат и его основание"
+                    {...form.register(`values.${i}`)}
+                  />
+                </Field>
+                {(stage.hints?.[field.id] ?? []).map((h) => (
+                  <div className="notice" key={h.level}>
+                    <div>
+                      <strong>Подсказка {h.level} из 3</strong>
+                      <p>{h.text}</p>
+                      {h.reference && <small>{h.reference}</small>}
+                      {h.file && (
+                        <DocumentButton
+                          path={`/api/v1/library/${encodeURIComponent(h.file)}`}
+                          name={h.file}
+                        />
+                      )}
+                    </div>
+                  </div>
+                ))}
+                {(stage.hints?.[field.id]?.length ?? 0) < 3 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => void hint(field.id)}
+                    disabled={
+                      busy ||
+                      conflict ||
+                      ((stage.hints?.[field.id]?.length ?? 0) === 2 &&
+                        !values[i]?.trim())
+                    }
+                  >
+                    <HelpCircle size={15} />
+                    Подсказка к полю «{field.label}» ·{" "}
+                    {(stage.hints?.[field.id]?.length ?? 0) + 1}/3
+                  </Button>
+                )}
+              </div>
             ))}
           </div>
           <section className="attachment-section">
