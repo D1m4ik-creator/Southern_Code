@@ -56,21 +56,23 @@ type User struct {
 }
 
 type Task struct {
-	ID           string     `json:"id"`
-	Title        string     `json:"title"`
-	Description  string     `json:"description"`
-	Mentor       User       `json:"mentor"`
-	Trainee      User       `json:"trainee"`
-	Part         Part       `json:"context"`
-	Department   string     `json:"department"`
-	Variant      string     `json:"confirmed_variant,omitempty"`
-	VariantBasis string     `json:"variant_basis,omitempty"`
-	Version      int64      `json:"version"`
-	CreatedAt    time.Time  `json:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
-	CompletedAt  *time.Time `json:"completed_at,omitempty"`
-	Stages       []Stage    `json:"stages"`
-	Documents    []Document `json:"documents"`
+	Proof        map[string]*SubmissionProof `json:"proof,omitempty"`
+	ReviewTimers map[string]*ReviewTimer     `json:"review_timers,omitempty"`
+	ID           string                      `json:"id"`
+	Title        string                      `json:"title"`
+	Description  string                      `json:"description"`
+	Mentor       User                        `json:"mentor"`
+	Trainee      User                        `json:"trainee"`
+	Part         Part                        `json:"context"`
+	Department   string                      `json:"department"`
+	Variant      string                      `json:"confirmed_variant,omitempty"`
+	VariantBasis string                      `json:"variant_basis,omitempty"`
+	Version      int64                       `json:"version"`
+	CreatedAt    time.Time                   `json:"created_at"`
+	UpdatedAt    time.Time                   `json:"updated_at"`
+	CompletedAt  *time.Time                  `json:"completed_at,omitempty"`
+	Stages       []Stage                     `json:"stages"`
+	Documents    []Document                  `json:"documents"`
 }
 
 type Document struct {
@@ -91,6 +93,7 @@ type Stage struct {
 	RequireFile   bool         `json:"require_file,omitempty"`
 	Status        string       `json:"status"`
 	Help          string       `json:"help,omitempty"`
+	HelpAt        *time.Time   `json:"help_at,omitempty"`
 	Draft         *Work        `json:"draft,omitempty"`
 	Check         *Check       `json:"check,omitempty"`
 	Submissions   []Submission `json:"submissions"`
@@ -187,6 +190,8 @@ func (t *Task) Current() *Stage {
 // An unconfirmed mentor suggestion must stay private in every trainee-facing response.
 func (t *Task) For(user User) Task {
 	out := *t
+	out.Proof = nil
+	out.ReviewTimers = nil
 	out.Stages = slices.Clone(t.Stages)
 	if user.Role != Mentor {
 		for i := range out.Stages {
@@ -253,6 +258,7 @@ func (s *Stage) Submit(now time.Time) error {
 	s.Draft = nil
 	s.Check = nil
 	s.Help = ""
+	s.HelpAt = nil
 	return nil
 }
 
@@ -348,6 +354,14 @@ func (s *Stage) SetHelp(text string) error {
 	if !ValidText(text, 800) {
 		return Invalid("опишите затруднение в пределах 800 символов")
 	}
-	s.Help = strings.TrimSpace(text)
+	text = strings.TrimSpace(text)
+	if s.Help != text {
+		s.HelpAt = nil
+		if text != "" {
+			at := time.Now().UTC()
+			s.HelpAt = &at
+		}
+	}
+	s.Help = text
 	return nil
 }

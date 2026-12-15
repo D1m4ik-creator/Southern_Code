@@ -253,7 +253,7 @@ func (srv *server) review(w http.ResponseWriter, r *http.Request, u mentor.User)
 		mentor.ReviewInput
 	}
 	return srv.change(w, r, u, mentor.Mentor, &in, &in.revision, func(t *mentor.Task, s *mentor.Stage) error {
-		return t.Review(s, in.ReviewInput, now())
+		return reviewWithTimer(t, s, in.ReviewInput, now())
 	})
 }
 

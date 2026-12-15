@@ -20,6 +20,9 @@ import (
 //go:embed schema.sql
 var schema string
 
+//go:embed inbox.sql
+var inboxSchema string
+
 type Store struct {
 	db              *pgxpool.Pool
 	missingUserHash []byte
@@ -68,7 +71,7 @@ func (s *Store) initUsers(ctx context.Context, login, password, mentorPassword, 
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(509843274)"); err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, schema); err != nil {
+	if _, err = tx.Exec(ctx, schema+"\n"+inboxSchema); err != nil {
 		return err
 	}
 	if login != "" {

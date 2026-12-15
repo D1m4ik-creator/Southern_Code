@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Платформа наставничества — REST API
-  version: 2.2.0
+  version: 2.3.0
   description: 'Контракт текущего Go backend для разработки фронтенда.
 
 
@@ -1626,6 +1626,500 @@ paths:
         и время.
       parameters:
       - $ref: '#/components/parameters/ContactLogin'
+  /api/v1/review-queue:
+    get:
+      summary: Очередь наставника по времени события, старые первыми
+      operationId: getReviewQueue
+      parameters:
+      - name: kind
+        in: query
+        schema:
+          type: string
+          enum:
+          - submitted
+          - resubmitted
+          - changes_requested
+          - help
+      - name: trainee
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Активные сдачи, возвраты и отдельные запросы помощи.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QueueItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /api/v1/notifications:
+    get:
+      summary: Личные уведомления от новых к старым
+      operationId: listTaskNotifications
+      parameters:
+      - name: before
+        in: query
+        description: Только ID меньше указанного
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 30
+      responses:
+        '200':
+          description: Только для участников задания
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TaskNotification'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /api/v1/notifications/{id}/read:
+    put:
+      summary: Отметить своё уведомление прочитанным
+      operationId: markTaskNotificationRead
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+      - name: X-CSRF-Protection
+        required: true
+        schema:
+          type: string
+          const: '1'
+        in: header
+      responses:
+        '204':
+          description: Прочитано, включая повторную отметку
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /api/v1/tasks/{task}/stages/{stage}/comparison:
+    parameters:
+    - name: task
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: stage
+      in: path
+      required: true
+      schema:
+        type: string
+    get:
+      tags:
+      - Mentor review
+      summary: Compare submitted versions and comments
+      security:
+      - accessCookie: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProofComparison'
+        '400':
+          description: Invalid input
+        '401':
+          description: Login required
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+        '409':
+          description: Stale task version or invalid state
+        '422':
+          description: Invalid field values, unknown finding/document, invalid locator
+      parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+        description: Submission ID; defaults to latest/previous submission
+      - name: to
+        in: query
+        schema:
+          type: string
+        description: Submission ID; defaults to latest/previous submission
+  /api/v1/tasks/{task}/stages/{stage}/submissions/{submission}/evidence:
+    parameters:
+    - name: task
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: stage
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: submission
+      in: path
+      required: true
+      schema:
+        type: string
+    get:
+      tags:
+      - Mentor review
+      summary: Get sources and mentor-attested document locators
+      security:
+      - accessCookie: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProofEvidenceList'
+        '400':
+          description: Invalid input
+        '401':
+          description: Login required
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+        '409':
+          description: Stale task version or invalid state
+        '422':
+          description: Invalid field values, unknown finding/document, invalid locator
+    put:
+      tags:
+      - Mentor review
+      summary: Publish evidence for selected findings
+      security:
+      - accessCookie: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Invalid input
+        '401':
+          description: Login required
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+        '409':
+          description: Stale task version or invalid state
+        '422':
+          description: Invalid field values, unknown finding/document, invalid locator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    $ref: '#/components/schemas/ProofEvidenceInput'
+              required:
+              - version
+              - items
+      parameters:
+      - name: X-CSRF-Protection
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - '1'
+  /api/v1/tasks/{task}/stages/{stage}/submissions/{submission}/finding-reviews:
+    parameters:
+    - name: task
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: stage
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: submission
+      in: path
+      required: true
+      schema:
+        type: string
+    get:
+      tags:
+      - Mentor review
+      summary: Read published finding assessments and missed errors
+      security:
+      - accessCookie: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProofAssessmentList'
+        '400':
+          description: Invalid input
+        '401':
+          description: Login required
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+        '409':
+          description: Stale task version or invalid state
+        '422':
+          description: Invalid field values, unknown finding/document, invalid locator
+    put:
+      tags:
+      - Mentor review
+      summary: Assess findings without deciding the stage
+      security:
+      - accessCookie: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Invalid input
+        '401':
+          description: Login required
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+        '409':
+          description: Stale task version or invalid state
+        '422':
+          description: Invalid field values, unknown finding/document, invalid locator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    $ref: '#/components/schemas/ProofAssessmentInput'
+              required:
+              - version
+              - items
+      parameters:
+      - name: X-CSRF-Protection
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - '1'
+  /api/v1/tasks/{task}/stages/{stage}/submissions/{submission}/missed-findings:
+    parameters:
+    - name: task
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: stage
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: submission
+      in: path
+      required: true
+      schema:
+        type: string
+    post:
+      tags:
+      - Mentor review
+      summary: Record an error missed by the checker
+      security:
+      - accessCookie: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Invalid input
+        '401':
+          description: Login required
+        '403':
+          description: Forbidden
+        '404':
+          description: Not found
+        '409':
+          description: Stale task version or invalid state
+        '422':
+          description: Invalid field values, unknown finding/document, invalid locator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/ProofMissedInput'
+              - type: object
+                properties:
+                  version:
+                    type: integer
+                    format: int64
+                    minimum: 1
+                required:
+                - version
+      parameters:
+      - name: X-CSRF-Protection
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - '1'
+  /api/v1/tasks/{task}/stages/{stage}/submissions/{submission}/timer:
+    parameters:
+    - name: task
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: stage
+      in: path
+      required: true
+      schema:
+        type: string
+    - name: submission
+      in: path
+      required: true
+      schema:
+        type: string
+    get:
+      operationId: getReviewTimer
+      summary: Получить таймер и аудит проверки своей сдачи (наставник)
+      responses:
+        '200':
+          description: Таймер. elapsed_seconds включает активный интервал до server_time.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewTimerResponse'
+        '403':
+          description: Только наставник
+        '404':
+          description: Задание, этап или сдача недоступны
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      operationId: changeReviewTimer
+      summary: Запустить, приостановить, продолжить, завершить или скорректировать таймер
+      description: Требуются cookies и X-CSRF-Protection. Изменяет version задания. Коррекция времени после review обновляет
+        его minutes. Точные секунды округляются вверх до минут (максимум 1440) для прежней аналитики.
+      parameters:
+      - name: X-CSRF-Protection
+        in: header
+        required: true
+        schema:
+          type: string
+          const: '1'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - version
+              - action
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                action:
+                  type: string
+                  enum:
+                  - start
+                  - pause
+                  - resume
+                  - finish
+                  - adjust
+                seconds:
+                  type: integer
+                  minimum: 0
+                  maximum: 86400
+                  description: Обязательно и допустимо только для adjust
+                reason:
+                  type: string
+                  maxLength: 1000
+                  description: Непустая причина обязательна для adjust
+      responses:
+        '200':
+          description: Обновлённая карточка. Таймер следует получить отдельным GET.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Неверный формат JSON
+        '422':
+          description: Неверные параметры
+        '403':
+          description: Нет прав или CSRF-защиты
+        '404':
+          description: Задание, этап или сдача недоступны
+        '409':
+          description: Устаревшая version либо недопустимый переход состояния
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 components:
   securitySchemes:
     accessCookie:
@@ -1845,6 +2339,390 @@ components:
             type: string
             format: binary
   schemas:
+    TaskNotification:
+      type: object
+      required:
+      - id
+      - kind
+      - task_id
+      - title
+      - stage_id
+      - created_at
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          type: string
+          enum:
+          - assigned
+          - submitted
+          - resubmitted
+          - help
+          - comment
+          - accepted
+          - changes_requested
+        task_id:
+          type: string
+        title:
+          type: string
+        stage_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        read_at:
+          type: string
+          format: date-time
+    QueueItem:
+      type: object
+      required:
+      - task_id
+      - title
+      - version
+      - trainee
+      - stage_id
+      - stage_title
+      - kind
+      - since
+      - attempt
+      - changed_fields
+      - added_files
+      - removed_files
+      properties:
+        task_id:
+          type: string
+        title:
+          type: string
+        version:
+          type: integer
+          format: int64
+        trainee:
+          $ref: '#/components/schemas/User'
+        stage_id:
+          type: string
+        stage_title:
+          type: string
+        kind:
+          type: string
+          enum:
+          - submitted
+          - resubmitted
+          - changes_requested
+          - help
+        since:
+          type: string
+          format: date-time
+        help_at:
+          type: string
+          format: date-time
+        help:
+          type: string
+        submission_id:
+          type: string
+        attempt:
+          type: integer
+        changed_fields:
+          type: array
+          items:
+            type: string
+        added_files:
+          type: integer
+        removed_files:
+          type: integer
+        previous_comment:
+          type: string
+    ProofEvidenceInput:
+      type: object
+      properties:
+        finding_id:
+          type: string
+        document_id:
+          type: string
+        page:
+          type: integer
+          minimum: 1
+          maximum: 10000
+        point:
+          type: string
+          minLength: 1
+          maxLength: 300
+        quote:
+          type: string
+          minLength: 1
+          maxLength: 3000
+        rect:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: number
+            minimum: 0
+            maximum: 1
+          description: x,y,width,height in normalized page coordinates. Mentor supplied.
+      required:
+      - finding_id
+      - document_id
+      - page
+      - point
+      - quote
+    ProofEvidence:
+      allOf:
+      - $ref: '#/components/schemas/ProofEvidenceInput'
+      - type: object
+        properties:
+          author:
+            type: string
+          attested_at:
+            type: string
+            format: date-time
+        required:
+        - author
+        - attested_at
+    ProofAssessmentInput:
+      type: object
+      properties:
+        finding_id:
+          type: string
+        verdict:
+          type: string
+          enum:
+          - confirm
+          - false_positive
+          - advice
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+      - finding_id
+      - verdict
+      - reason
+    ProofAssessment:
+      allOf:
+      - $ref: '#/components/schemas/ProofAssessmentInput'
+      - type: object
+        properties:
+          author:
+            type: string
+          reviewed_at:
+            type: string
+            format: date-time
+        required:
+        - author
+        - reviewed_at
+    ProofMissedInput:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+          minLength: 1
+          maxLength: 3000
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+      - field
+      - message
+      - reason
+    ProofMissed:
+      allOf:
+      - $ref: '#/components/schemas/ProofMissedInput'
+      - type: object
+        properties:
+          id:
+            type: string
+          author:
+            type: string
+          created_at:
+            type: string
+            format: date-time
+        required:
+        - id
+        - author
+        - created_at
+    ProofComparison:
+      type: object
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        fields:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              before:
+                type: string
+              after:
+                type: string
+              change:
+                type: string
+                enum:
+                - added
+                - modified
+                - removed
+            required:
+            - field
+            - before
+            - after
+            - change
+        added_attachments:
+          type: array
+          items:
+            type: string
+        removed_attachments:
+          type: array
+          items:
+            type: string
+        previous_review:
+          $ref: '#/components/schemas/Review'
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+      required:
+      - from
+      - to
+      - fields
+      - added_attachments
+      - removed_attachments
+      - comments
+    ProofEvidenceList:
+      type: object
+      properties:
+        submission_id:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              finding:
+                $ref: '#/components/schemas/Finding'
+              submitted_value:
+                type: string
+              source:
+                $ref: '#/components/schemas/Source'
+              source_url:
+                type: string
+              locator_status:
+                type: string
+                enum:
+                - unresolved
+                - curated_reference
+                - mentor_attested
+              attestation:
+                $ref: '#/components/schemas/ProofEvidence'
+              document:
+                $ref: '#/components/schemas/Document'
+            required:
+            - finding
+            - submitted_value
+            - locator_status
+      required:
+      - submission_id
+      - items
+    ProofAssessmentList:
+      type: object
+      properties:
+        submission_id:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProofAssessment'
+        missed_findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProofMissed'
+      required:
+      - submission_id
+      - items
+      - missed_findings
+    ReviewTimerEvent:
+      type: object
+      required:
+      - action
+      - author
+      - at
+      - before_seconds
+      - after_seconds
+      properties:
+        action:
+          type: string
+          enum:
+          - start
+          - pause
+          - resume
+          - finish
+          - adjust
+        author:
+          type: string
+        at:
+          type: string
+          format: date-time
+        before_seconds:
+          type: integer
+          minimum: 0
+        after_seconds:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+    ReviewTimer:
+      type: object
+      required:
+      - status
+      - seconds
+      - events
+      properties:
+        status:
+          type: string
+          enum:
+          - running
+          - paused
+          - completed
+        seconds:
+          type: integer
+          minimum: 0
+        running_since:
+          type: string
+          format: date-time
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewTimerEvent'
+    ReviewTimerResponse:
+      type: object
+      required:
+      - version
+      - submission_id
+      - timer
+      - elapsed_seconds
+      - server_time
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        submission_id:
+          type: string
+        timer:
+          oneOf:
+          - $ref: '#/components/schemas/ReviewTimer'
+          - type: 'null'
+        elapsed_seconds:
+          type: integer
+          minimum: 0
+        server_time:
+          type: string
+          format: date-time
     McpCredential:
       type: object
       required: [token, expires_at]
@@ -1970,7 +2848,7 @@ components:
         oldest_waiting_minutes: {type: number, description: Максимальное ожидание в очереди.}
         reviews: {type: integer}
         returns: {type: integer}
-        review_minutes: {type: integer, description: Сумма явно указанных минут.}
+        review_minutes: {type: integer, description: Сумма минут по таймерам и ручным замерам.}
         timed_reviews: {type: integer}
         timing_coverage: {type: number, minimum: 0, maximum: 1, description: Доля проверок с указанным временем. Без проверок равна нулю.}
     WorkloadAnalytics:
@@ -2631,7 +3509,7 @@ components:
           - 'null'
           minimum: 0
           maximum: 1440
-          description: Добровольный замер времени проверки. Отсутствие/null означает, что замер не выполнен.
+          description: При активированном таймере не передавайте minutes. Решение завершает таймер и записывает минуты с округлением вверх. Без таймера доступен ручной ввод.
       required:
       - version
       - decision
