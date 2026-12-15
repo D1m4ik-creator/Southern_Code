@@ -18,6 +18,13 @@ func (s *Store) Notifications(ctx context.Context, login string, before, limit i
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[mentor.Notification])
 }
 
+// NotificationSummary is scoped to the recipient, independently of pagination.
+func (s *Store) NotificationSummary(ctx context.Context, login string) (int64, int64, error) {
+	var unread, last int64
+	err := s.db.QueryRow(ctx, "SELECT count(*) FILTER (WHERE read_at IS NULL),coalesce(max(id),0) FROM task_notifications WHERE recipient=$1", login).Scan(&unread, &last)
+	return unread, last, err
+}
+
 func (s *Store) ReadNotification(ctx context.Context, login string, id int64) error {
 	res, err := s.db.Exec(ctx, "UPDATE task_notifications SET read_at=COALESCE(read_at,now()) WHERE recipient=$1 AND id=$2", login, id)
 	if err == nil && res.RowsAffected() == 0 {

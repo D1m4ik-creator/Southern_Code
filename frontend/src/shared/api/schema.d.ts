@@ -862,6 +862,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/notifications/summary": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Общее число непрочитанных и последний ID личных уведомлений */
+    get: operations["taskNotificationSummary"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/notifications/{id}/read": {
     parameters: {
       query?: never;
@@ -1529,6 +1546,12 @@ export interface components {
       matches: components["schemas"]["DrawingMatch"][];
       notice?: string;
     };
+    NotificationSummary: {
+      /** Format: int64 */
+      unread: number;
+      /** Format: int64 */
+      last_id: number;
+    };
     TaskNotification: {
       /** Format: int64 */
       id: number;
@@ -2099,6 +2122,8 @@ export interface components {
       /** @description Добровольный замер времени проверки. Отсутствие/null означает, что замер не выполнен. */
       minutes?: number | null;
       author: string;
+      /** @description Назначенный наставник на момент решения. Старые решения фиксируются при передаче стажёра. */
+      readonly assigned_mentor?: string;
       /** Format: date-time */
       reviewed_at: string;
     };
@@ -4062,6 +4087,28 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       422: components["responses"]["Validation"];
+    };
+  };
+  taskNotificationSummary: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Сводка независимо от страниц истории */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NotificationSummary"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
     };
   };
   markTaskNotificationRead: {

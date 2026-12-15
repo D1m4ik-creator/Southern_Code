@@ -94,6 +94,7 @@ func New(cfg Config) http.Handler {
 	srv.deadlineRoutes(register)
 	srv.drawingRoutes(register)
 	register("GET", "/notifications", srv.notifications)
+	register("GET", "/notifications/summary", srv.notificationSummary)
 	register("PUT", "/notifications/{id}/read", srv.readNotification)
 	register("GET", "/tasks/{task}", srv.task)
 	register("GET", "/tasks/{task}/export", srv.export)

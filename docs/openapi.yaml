@@ -1695,6 +1695,21 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Validation'
+  /api/v1/notifications/summary:
+    get:
+      summary: Общее число непрочитанных и последний ID личных уведомлений
+      operationId: taskNotificationSummary
+      responses:
+        '200':
+          description: Сводка независимо от страниц истории
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/v1/notifications/{id}/read:
     put:
       summary: Отметить своё уведомление прочитанным
@@ -2500,6 +2515,18 @@ components:
         matches: {type: array, items: {$ref: '#/components/schemas/DrawingMatch'}}
         notice: {type: string}
 
+    NotificationSummary:
+      type: object
+      required: [unread, last_id]
+      properties:
+        unread:
+          type: integer
+          format: int64
+          minimum: 0
+        last_id:
+          type: integer
+          format: int64
+          minimum: 0
     TaskNotification:
       type: object
       required:
@@ -3717,6 +3744,10 @@ components:
         author:
           type: string
           pattern: ^[a-z][a-z0-9._-]{2,39}$
+        assigned_mentor:
+          type: string
+          readOnly: true
+          description: Назначенный наставник на момент решения. Старые решения фиксируются при передаче стажёра.
         reviewed_at:
           type: string
           format: date-time

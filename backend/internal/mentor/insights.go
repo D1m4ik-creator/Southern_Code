@@ -85,7 +85,7 @@ func workloadFor(task Task, now time.Time) WorkloadMetrics {
 			}
 		}
 		for _, sub := range stage.Submissions {
-			if !mentorReviewed(task, sub) {
+			if !mentorReviewed(task, sub) || sub.Review.Author != task.Mentor.Login {
 				continue
 			}
 			r := sub.Review
@@ -109,7 +109,14 @@ func workloadFor(task Task, now time.Time) WorkloadMetrics {
 
 func mentorReviewed(task Task, sub Submission) bool {
 	r := sub.Review
-	return r != nil && task.Mentor.Login != "" && r.Author == task.Mentor.Login && (r.Decision == Accepted || r.Decision == Changes)
+	if r == nil {
+		return false
+	}
+	assigned := r.AssignedMentor
+	if assigned == "" {
+		assigned = task.Mentor.Login
+	}
+	return assigned != "" && r.Author == assigned && (r.Decision == Accepted || r.Decision == Changes)
 }
 
 func addWorkload(a *WorkloadMetrics, b WorkloadMetrics) {
@@ -186,7 +193,7 @@ type LearningInsights struct {
 // of general professional qualification. It never uses unconfirmed AI findings.
 func TraineeLearning(tasks []Task, login string) LearningInsights {
 	tasks = orderedInsightTasks(tasks)
-	out := LearningInsights{Trainee: User{Login: login}, Errors: []LearningError{}, Competencies: []Competency{}, Recommendations: []LearningRecommendation{}, Calculation: "Компетенция — этап конкретного снимка шаблона (тема, подразделение, инструкции, поля и критерии). Принято — текущее состояние accepted с решением назначенного наставника. С первого раза — принята первая сдача. Ошибки — только confirm в решении наставника; одинаковые поле, источник и текст в одной сдаче считаются один раз. Повтор — минимум две сдачи. ID замечания и цитата ответа не определяют вид ошибки. Различные тексты не объединяются автоматически. Это свидетельства выполнения учебных этапов, а не аттестация квалификации."}
+	out := LearningInsights{Trainee: User{Login: login}, Errors: []LearningError{}, Competencies: []Competency{}, Recommendations: []LearningRecommendation{}, Calculation: "Компетенция — этап конкретного снимка шаблона (тема, подразделение, инструкции, поля и критерии). Принято — текущее состояние accepted с решением наставника, назначенного на момент решения. С первого раза — принята первая сдача. Ошибки — только confirm в решении наставника; одинаковые поле, источник и текст в одной сдаче считаются один раз. Повтор — минимум две сдачи. ID замечания и цитата ответа не определяют вид ошибки. Различные тексты не объединяются автоматически. Это свидетельства выполнения учебных этапов, а не аттестация квалификации."}
 	competencies := map[string]*Competency{}
 	errors := map[string]*LearningError{}
 	errorTasks := map[string]map[string]bool{}

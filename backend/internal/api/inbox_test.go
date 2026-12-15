@@ -70,3 +70,32 @@ func TestInboxAndQueue(t *testing.T) {
 		t.Fatal(events)
 	}
 }
+
+func TestNotificationSummaryCountsUnreadAcrossPages(t *testing.T) {
+	w := setup(t)
+	task := w.assign("shaft-1")
+	for i := 0; i < 34; i++ {
+		w.mutate(&task, "POST", "comments", w.mentorToken, map[string]any{"text": fmt.Sprintf("Comment %d", i)})
+	}
+	var page []mentor.Notification
+	w.request("GET", apiPrefix+"/notifications?limit=30", w.traineeToken, nil, 200, &page)
+	if len(page) != 30 {
+		t.Fatal(len(page))
+	}
+	for _, item := range page {
+		w.request("PUT", fmt.Sprintf("%s/notifications/%d/read", apiPrefix, item.ID), w.traineeToken, nil, 204, nil)
+	}
+	var summary struct{ Unread, LastID int64 }
+	// JSON names are explicit: last_id must not silently decode as LastID.
+	var result map[string]int64
+	w.request("GET", apiPrefix+"/notifications/summary", w.traineeToken, nil, 200, &result)
+	summary.Unread, summary.LastID = result["unread"], result["last_id"]
+	if summary.Unread != 5 || summary.LastID != page[0].ID {
+		t.Fatal(result)
+	}
+	w.request("GET", apiPrefix+"/notifications/summary", w.mentorToken, nil, 200, &result)
+	if result["unread"] != 0 || result["last_id"] != 0 {
+		t.Fatal("other recipient leaked", result)
+	}
+	w.request("GET", apiPrefix+"/notifications/summary", "", nil, 401, nil)
+}

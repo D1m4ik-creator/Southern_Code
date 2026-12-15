@@ -31,6 +31,18 @@ func (s *server) notifications(w http.ResponseWriter, r *http.Request, u mentor.
 	return nil
 }
 
+func (s *server) notificationSummary(w http.ResponseWriter, r *http.Request, u mentor.User) error {
+	if err := s.Store.GenerateOverdue(r.Context()); err != nil {
+		return err
+	}
+	unread, last, err := s.Store.NotificationSummary(r.Context(), u.Login)
+	if err != nil {
+		return err
+	}
+	respond(w, 200, map[string]int64{"unread": unread, "last_id": last})
+	return nil
+}
+
 func (s *server) readNotification(w http.ResponseWriter, r *http.Request, u mentor.User) error {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {

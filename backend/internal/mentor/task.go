@@ -135,8 +135,9 @@ type ReviewInput struct {
 
 type Review struct {
 	ReviewInput
-	Author     string    `json:"author"`
-	ReviewedAt time.Time `json:"reviewed_at"`
+	Author         string    `json:"author"`
+	AssignedMentor string    `json:"assigned_mentor,omitempty"`
+	ReviewedAt     time.Time `json:"reviewed_at"`
 }
 
 func NewTask(title, description string, template Template, mentor, trainee User, now time.Time) (*Task, error) {
@@ -321,7 +322,7 @@ func (t *Task) Review(s *Stage, in ReviewInput, now time.Time) error {
 			return Invalid("в отправленной работе указано другое исполнение, верните этап на доработку")
 		}
 	}
-	sub.Review = &Review{ReviewInput: in, Author: t.Mentor.Login, ReviewedAt: now}
+	sub.Review = &Review{ReviewInput: in, Author: t.Mentor.Login, AssignedMentor: t.Mentor.Login, ReviewedAt: now}
 	s.FeedbackDraft = ""
 	s.Status = in.Decision
 	if in.Decision == Changes {

@@ -188,3 +188,22 @@ func TestLearningRecommendationsFollowCurrentStatesAndPriority(t *testing.T) {
 		t.Fatalf("recommendation order: got %v, want %v", kinds, want)
 	}
 }
+
+func TestHistoricalMentorRequiresAssignmentAtDecision(t *testing.T) {
+	task := insightFixture()
+	task.Mentor.Login = "newmentor"
+	task.Stages[0].Status = Accepted
+	sub := insightSubmission("one", Accepted, nil, nil)
+	task.Stages[0].Submissions = []Submission{sub}
+	if c := TraineeLearning([]Task{task}, "trainee").Competencies[0]; c.Accepted != 0 {
+		t.Fatal("unassigned author trusted")
+	}
+	task.Stages[0].Submissions[0].Review.AssignedMentor = "mentor"
+	if c := TraineeLearning([]Task{task}, "trainee").Competencies[0]; c.Accepted != 1 {
+		t.Fatal("historical assignment lost")
+	}
+	task.Stages[0].Submissions[0].Review.Author = "forged"
+	if c := TraineeLearning([]Task{task}, "trainee").Competencies[0]; c.Accepted != 0 {
+		t.Fatal("forged author trusted")
+	}
+}

@@ -2,7 +2,9 @@ package api
 
 import (
 	"bytes"
+	"reflect"
 	"testing"
+	"time"
 
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/mentor"
 )
@@ -67,5 +69,59 @@ func TestAdminLifecycle(t *testing.T) {
 	plan, err := w.db.Plan(ctx, "trainee")
 	if err != nil || plan.Version != 2 || plan.Goal != "Goal" {
 		t.Fatal("plan transfer", err)
+	}
+}
+
+func TestMentorTransferPreservesLearningAndSeparatesWorkload(t *testing.T) {
+	w := setup(t)
+	ctx := t.Context()
+	task := w.assign("shaft-1")
+	for _, decision := range []string{mentor.Changes, mentor.Accepted} {
+		w.mutate(&task, "PUT", "draft", w.traineeToken, map[string]any{"fields": map[string]string{"material": "Ст3"}})
+		w.mutate(&task, "POST", "check", w.traineeToken, nil)
+		w.mutate(&task, "POST", "submit", w.traineeToken, nil)
+		w.review(&task, decision, "Review", false)
+	}
+	before := mentor.TraineeLearning([]mentor.Task{task}, "trainee")
+	accepted := 0
+	for _, c := range before.Competencies {
+		accepted += c.Accepted
+	}
+	if accepted != 1 {
+		t.Fatal("empty fixture")
+	}
+	// Also cover persisted legacy decisions that predate assigned_mentor.
+	stored, err := w.db.Task(ctx, "mentor", task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range stored.Stages[0].Submissions {
+		stored.Stages[0].Submissions[i].Review.AssignedMentor = ""
+	}
+	if err := w.db.Save(ctx, stored, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.db.CreateMentor(ctx, "second", "Second", "testing-second"); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{"second", "mentor", "second"} {
+		if _, err := w.db.AssignMentor(ctx, "trainee", target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	after, err := w.db.Task(ctx, "second", task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := mentor.TraineeLearning([]mentor.Task{*after}, "trainee")
+	if !reflect.DeepEqual(before, got) {
+		t.Fatalf("learning changed: before=%+v after=%+v", before, got)
+	}
+	metrics := mentor.MentorWorkload([]mentor.Task{*after}, time.Now()).Totals
+	if metrics.Reviews != 0 || metrics.ReviewMinutes != 0 || metrics.Returns != 0 {
+		t.Fatal("new mentor inherited old work", metrics)
+	}
+	if _, err := w.db.Task(ctx, "mentor", task.ID); err == nil {
+		t.Fatal("previous mentor retained access")
 	}
 }

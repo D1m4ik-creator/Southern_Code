@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 
@@ -12,7 +13,7 @@ import (
 
 func validPassword(s string) bool { return len(s) >= 12 && len(s) <= 72 && strings.TrimSpace(s) != "" }
 
-func validName(s string) bool     { return s != "" && mentor.ValidText(s, 100) }
+func validName(s string) bool { return s != "" && mentor.ValidText(s, 100) }
 
 const accountFields = "login,display_name,role,coalesce(supervisor,'')"
 
@@ -101,11 +102,43 @@ func (s *Store) AssignMentor(ctx context.Context, login, target string) (mentor.
 	if _, err = tx.Exec(ctx, "UPDATE users SET supervisor=$2 WHERE login=$1", login, target); err != nil {
 		return empty, err
 	}
-	// Bump both revisions to reject writes from the previous mentor's open tabs.
-	if _, err = tx.Exec(ctx, `UPDATE tasks SET mentor=$2,version=version+1,
- body=body || jsonb_build_object('mentor',$3::jsonb,'version',version+1)
- WHERE trainee=$1`, login, target, m.User); err != nil {
+	// Preserve the assignment which authorized historical decisions before changing
+	// the current mentor. Legacy records can be stamped only while their author
+	// still matches the authorized assignment, never from arbitrary author text.
+	rows, err := tx.Query(ctx, "SELECT body FROM tasks WHERE trainee=$1 ORDER BY id FOR UPDATE", login)
+	if err != nil {
 		return empty, err
+	}
+	tasks, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (mentor.Task, error) {
+		var raw []byte
+		var task mentor.Task
+		if err := row.Scan(&raw); err != nil {
+			return task, err
+		}
+		err := json.Unmarshal(raw, &task)
+		return task, err
+	})
+	if err != nil {
+		return empty, err
+	}
+	for _, task := range tasks {
+		for i := range task.Stages {
+			for j := range task.Stages[i].Submissions {
+				r := task.Stages[i].Submissions[j].Review
+				if r != nil && r.AssignedMentor == "" && r.Author == task.Mentor.Login {
+					r.AssignedMentor = task.Mentor.Login
+				}
+			}
+		}
+		task.Mentor = m.User
+		task.Version++
+		raw, err := json.Marshal(task)
+		if err != nil {
+			return empty, err
+		}
+		if _, err = tx.Exec(ctx, "UPDATE tasks SET mentor=$2,version=$3,body=$4 WHERE id=$1", task.ID, target, task.Version, raw); err != nil {
+			return empty, err
+		}
 	}
 	if _, err = tx.Exec(ctx, "UPDATE learning_plans SET mentor=$2,version=version+1 WHERE trainee=$1", login, target); err != nil {
 		return empty, err
