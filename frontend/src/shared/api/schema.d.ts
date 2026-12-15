@@ -828,10 +828,731 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/review-queue": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Очередь наставника по времени события, старые первыми */
+    get: operations["getReviewQueue"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/notifications": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Личные уведомления от новых к старым */
+    get: operations["listTaskNotifications"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/notifications/{id}/read": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Отметить своё уведомление прочитанным */
+    put: operations["markTaskNotificationRead"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task}/stages/{stage}/comparison": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task: string;
+        stage: string;
+      };
+      cookie?: never;
+    };
+    /** Compare submitted versions and comments */
+    get: {
+      parameters: {
+        query?: {
+          /** @description Submission ID; defaults to latest/previous submission */
+          from?: string;
+          /** @description Submission ID; defaults to latest/previous submission */
+          to?: string;
+        };
+        header?: never;
+        path: {
+          task: string;
+          stage: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["ProofComparison"];
+          };
+        };
+        /** @description Invalid input */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Login required */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Forbidden */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Stale task version or invalid state */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Invalid field values, unknown finding/document, invalid locator */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task}/stages/{stage}/submissions/{submission}/evidence": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task: string;
+        stage: string;
+        submission: string;
+      };
+      cookie?: never;
+    };
+    /** Get sources and mentor-attested document locators */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          task: string;
+          stage: string;
+          submission: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["ProofEvidenceList"];
+          };
+        };
+        /** @description Invalid input */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Login required */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Forbidden */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Stale task version or invalid state */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Invalid field values, unknown finding/document, invalid locator */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    /** Publish evidence for selected findings */
+    put: {
+      parameters: {
+        query?: never;
+        header: {
+          "X-CSRF-Protection": "1";
+        };
+        path: {
+          task: string;
+          stage: string;
+          submission: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            /** Format: int64 */
+            version: number;
+            items: components["schemas"]["ProofEvidenceInput"][];
+          };
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Task"];
+          };
+        };
+        /** @description Invalid input */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Login required */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Forbidden */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Stale task version or invalid state */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Invalid field values, unknown finding/document, invalid locator */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task}/stages/{stage}/submissions/{submission}/finding-reviews": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task: string;
+        stage: string;
+        submission: string;
+      };
+      cookie?: never;
+    };
+    /** Read published finding assessments and missed errors */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          task: string;
+          stage: string;
+          submission: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["ProofAssessmentList"];
+          };
+        };
+        /** @description Invalid input */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Login required */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Forbidden */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Stale task version or invalid state */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Invalid field values, unknown finding/document, invalid locator */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    /** Assess findings without deciding the stage */
+    put: {
+      parameters: {
+        query?: never;
+        header: {
+          "X-CSRF-Protection": "1";
+        };
+        path: {
+          task: string;
+          stage: string;
+          submission: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            /** Format: int64 */
+            version: number;
+            items: components["schemas"]["ProofAssessmentInput"][];
+          };
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Task"];
+          };
+        };
+        /** @description Invalid input */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Login required */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Forbidden */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Stale task version or invalid state */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Invalid field values, unknown finding/document, invalid locator */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task}/stages/{stage}/submissions/{submission}/missed-findings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task: string;
+        stage: string;
+        submission: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record an error missed by the checker */
+    post: {
+      parameters: {
+        query?: never;
+        header: {
+          "X-CSRF-Protection": "1";
+        };
+        path: {
+          task: string;
+          stage: string;
+          submission: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["ProofMissedInput"] & {
+            /** Format: int64 */
+            version: number;
+          };
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": components["schemas"]["Task"];
+          };
+        };
+        /** @description Invalid input */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Login required */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Forbidden */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Not found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Stale task version or invalid state */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Invalid field values, unknown finding/document, invalid locator */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task}/stages/{stage}/submissions/{submission}/timer": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task: string;
+        stage: string;
+        submission: string;
+      };
+      cookie?: never;
+    };
+    /** Получить таймер и аудит проверки своей сдачи (наставник) */
+    get: operations["getReviewTimer"];
+    put?: never;
+    /**
+     * Запустить, приостановить, продолжить, завершить или скорректировать таймер
+     * @description Требуются cookies и X-CSRF-Protection. Изменяет version задания. Коррекция времени после review обновляет его minutes. Точные секунды округляются вверх до минут (максимум 1440) для прежней аналитики.
+     */
+    post: operations["changeReviewTimer"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    TaskNotification: {
+      /** Format: int64 */
+      id: number;
+      /** @enum {string} */
+      kind:
+        | "assigned"
+        | "submitted"
+        | "resubmitted"
+        | "help"
+        | "comment"
+        | "accepted"
+        | "changes_requested";
+      task_id: string;
+      title: string;
+      stage_id: string;
+      /** Format: date-time */
+      created_at: string;
+      /** Format: date-time */
+      read_at?: string;
+    };
+    QueueItem: {
+      task_id: string;
+      title: string;
+      /** Format: int64 */
+      version: number;
+      trainee: components["schemas"]["User"];
+      stage_id: string;
+      stage_title: string;
+      /** @enum {string} */
+      kind: "submitted" | "resubmitted" | "changes_requested" | "help";
+      /** Format: date-time */
+      since: string;
+      /** Format: date-time */
+      help_at?: string;
+      help?: string;
+      submission_id?: string;
+      attempt: number;
+      changed_fields: string[];
+      added_files: number;
+      removed_files: number;
+      previous_comment?: string;
+    };
+    ProofEvidenceInput: {
+      finding_id: string;
+      document_id: string;
+      page: number;
+      point: string;
+      quote: string;
+      /** @description x,y,width,height in normalized page coordinates. Mentor supplied. */
+      rect?: number[];
+    };
+    ProofEvidence: components["schemas"]["ProofEvidenceInput"] & {
+      author: string;
+      /** Format: date-time */
+      attested_at: string;
+    };
+    ProofAssessmentInput: {
+      finding_id: string;
+      /** @enum {string} */
+      verdict: "confirm" | "false_positive" | "advice";
+      reason: string;
+    };
+    ProofAssessment: components["schemas"]["ProofAssessmentInput"] & {
+      author: string;
+      /** Format: date-time */
+      reviewed_at: string;
+    };
+    ProofMissedInput: {
+      field: string;
+      message: string;
+      reason: string;
+    };
+    ProofMissed: components["schemas"]["ProofMissedInput"] & {
+      id: string;
+      author: string;
+      /** Format: date-time */
+      created_at: string;
+    };
+    ProofComparison: {
+      from: string;
+      to: string;
+      fields: {
+        field: string;
+        before: string;
+        after: string;
+        /** @enum {string} */
+        change: "added" | "modified" | "removed";
+      }[];
+      added_attachments: string[];
+      removed_attachments: string[];
+      previous_review?: components["schemas"]["Review"];
+      comments: components["schemas"]["Comment"][];
+    };
+    ProofEvidenceList: {
+      submission_id: string;
+      items: {
+        finding: components["schemas"]["Finding"];
+        submitted_value: string;
+        source?: components["schemas"]["Source"];
+        source_url?: string;
+        /** @enum {string} */
+        locator_status: "unresolved" | "curated_reference" | "mentor_attested";
+        attestation?: components["schemas"]["ProofEvidence"];
+        document?: components["schemas"]["Document"];
+      }[];
+    };
+    ProofAssessmentList: {
+      submission_id: string;
+      items: components["schemas"]["ProofAssessment"][];
+      missed_findings: components["schemas"]["ProofMissed"][];
+    };
+    ReviewTimerEvent: {
+      /** @enum {string} */
+      action: "start" | "pause" | "resume" | "finish" | "adjust";
+      author: string;
+      /** Format: date-time */
+      at: string;
+      before_seconds: number;
+      after_seconds: number;
+      reason?: string;
+    };
+    ReviewTimer: {
+      /** @enum {string} */
+      status: "running" | "paused" | "completed";
+      seconds: number;
+      /** Format: date-time */
+      running_since?: string;
+      events: components["schemas"]["ReviewTimerEvent"][];
+    };
+    ReviewTimerResponse: {
+      version: number;
+      submission_id: string;
+      timer: components["schemas"]["ReviewTimer"] | null;
+      elapsed_seconds: number;
+      /** Format: date-time */
+      server_time: string;
+    };
     McpCredential: {
       /** @description Секрет для Bearer-аутентификации на /mcp. */
       token: string;
@@ -927,7 +1648,7 @@ export interface components {
       oldest_waiting_minutes: number;
       reviews: number;
       returns: number;
-      /** @description Сумма явно указанных минут. */
+      /** @description Сумма минут по таймерам и ручным замерам. */
       review_minutes: number;
       timed_reviews: number;
       /** @description Доля проверок с указанным временем. Без проверок равна нулю. */
@@ -1241,7 +1962,7 @@ export interface components {
        * @default false
        */
       use_feedback?: boolean;
-      /** @description Добровольный замер времени проверки. Отсутствие/null означает, что замер не выполнен. */
+      /** @description При активированном таймере не передавайте minutes. Решение завершает таймер и записывает минуты с округлением вверх. Без таймера доступен ручной ввод. */
       minutes?: number | null;
     };
     Review: {
@@ -3153,6 +3874,198 @@ export interface operations {
       413: components["responses"]["TooLarge"];
       422: components["responses"]["Validation"];
       500: components["responses"]["Internal"];
+    };
+  };
+  getReviewQueue: {
+    parameters: {
+      query?: {
+        kind?: "submitted" | "resubmitted" | "changes_requested" | "help";
+        trainee?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Активные сдачи, возвраты и отдельные запросы помощи. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["QueueItem"][];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      422: components["responses"]["Validation"];
+    };
+  };
+  listTaskNotifications: {
+    parameters: {
+      query?: {
+        /** @description Только ID меньше указанного */
+        before?: number;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Только для участников задания */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskNotification"][];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      422: components["responses"]["Validation"];
+    };
+  };
+  markTaskNotificationRead: {
+    parameters: {
+      query?: never;
+      header: {
+        "X-CSRF-Protection": "1";
+      };
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Прочитано, включая повторную отметку */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      422: components["responses"]["Validation"];
+    };
+  };
+  getReviewTimer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task: string;
+        stage: string;
+        submission: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Таймер. elapsed_seconds включает активный интервал до server_time. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReviewTimerResponse"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      /** @description Только наставник */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Задание, этап или сдача недоступны */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  changeReviewTimer: {
+    parameters: {
+      query?: never;
+      header: {
+        "X-CSRF-Protection": "1";
+      };
+      path: {
+        task: string;
+        stage: string;
+        submission: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          version: number;
+          /** @enum {string} */
+          action: "start" | "pause" | "resume" | "finish" | "adjust";
+          /** @description Обязательно и допустимо только для adjust */
+          seconds?: number;
+          /** @description Непустая причина обязательна для adjust */
+          reason?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Обновлённая карточка. Таймер следует получить отдельным GET. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Task"];
+        };
+      };
+      /** @description Неверный формат JSON */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthorized"];
+      /** @description Нет прав или CSRF-защиты */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Задание, этап или сдача недоступны */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Устаревшая version либо недопустимый переход состояния */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Неверные параметры */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
     };
   };
 }

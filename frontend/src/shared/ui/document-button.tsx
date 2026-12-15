@@ -8,16 +8,23 @@ import {
 } from "lucide-react";
 import { request, errorMessage } from "@/shared/api/client";
 import { Modal } from "@/shared/ui";
+import {
+  LocatedImage,
+  LocatedPDF,
+  type DocumentLocator,
+} from "./located-document";
 import { toast } from "sonner";
 
 export function DocumentButton({
   path,
   name,
   className,
+  locator,
 }: {
   path: string;
   name: string;
   className?: string;
+  locator?: DocumentLocator;
 }) {
   const [open, setOpen] = useState(false),
     [url, setUrl] = useState<string>(),
@@ -66,7 +73,11 @@ export function DocumentButton({
           url && (
             <>
               <div className="document-preview">
-                {type === "application/pdf" ? (
+                {type === "application/pdf" && locator ? (
+                  <LocatedPDF url={url} name={name} locator={locator} />
+                ) : type.startsWith("image/") && locator ? (
+                  <LocatedImage url={url} name={name} locator={locator} />
+                ) : type === "application/pdf" ? (
                   <iframe title={name} src={url} />
                 ) : type.startsWith("image/") ? (
                   <picture>

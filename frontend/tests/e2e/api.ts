@@ -178,6 +178,16 @@ export async function mockApi(
         401,
       );
     if (path === "/me") return respond(route, user);
+    if (path === "/notifications" || path === "/review-queue")
+      return respond(route, []);
+    if (path.endsWith("/timer") && method === "GET")
+      return respond(route, {
+        version: task.version,
+        submission_id: task.stages[0].submissions.at(-1)?.id ?? "",
+        timer: null,
+        elapsed_seconds: 0,
+        server_time: new Date().toISOString(),
+      });
     if (path === "/dashboard") {
       const s =
         task.stages.find(

@@ -25,6 +25,9 @@ import { StageEditor } from "@/features/task-stage";
 import { StageReview } from "@/features/stage-review";
 import { useTaskActions } from "@/entities/task";
 import { AssistantChat } from "@/features/assistant-chat";
+import { ReviewTimer } from "@/features/review-workspace/timer";
+import { StageEvidence } from "@/features/review-workspace/evidence";
+import { SubmissionComparison } from "@/features/review-workspace/comparison";
 import { TaskReport } from "@/features/task-report";
 import { api, errorMessage } from "@/shared/api/client";
 import type { Schema, Stage, Task } from "@/shared/api/types";
@@ -139,11 +142,19 @@ function VersionHistory({ task, stage }: { task: Task; stage: Stage }) {
     </div>
   );
 }
-export function TaskDetailsView({ id }: { id: string }) {
+export function TaskDetailsView({
+  id,
+  initialStage,
+  initialSubmission,
+}: {
+  id: string;
+  initialStage?: string;
+  initialSubmission?: string;
+}) {
   const session = useSession();
   const query = useTask(id, session.data?.role === "mentor");
-  const [selected, setSelected] = useState<string>(),
-    [tab, setTab] = useState("stage"),
+  const [selected, setSelected] = useState<string | undefined>(initialStage),
+    [tab, setTab] = useState(initialSubmission ? "evidence" : "stage"),
     [chatOpen, setChatOpen] = useState(false),
     [comment, setComment] = useState(""),
     [variant, setVariant] = useState(""),
@@ -283,6 +294,7 @@ export function TaskDetailsView({ id }: { id: string }) {
             {[
               ["stage", "Этап"],
               ["documents", `Документы · ${docs.length}`],
+              ["evidence", "Доказательства"],
               ["history", `История · ${stage.submissions.length}`],
               ["comments", `Комментарии · ${stage.comments.length}`],
             ].map(([key, label]) => (
@@ -296,11 +308,18 @@ export function TaskDetailsView({ id }: { id: string }) {
                 onClick={() => void changeSection(() => setTab(key))}
                 onKeyDown={(e) => {
                   if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-                    const keys = ["stage", "documents", "history", "comments"];
+                    const keys = [
+                      "stage",
+                      "documents",
+                      "evidence",
+                      "history",
+                      "comments",
+                    ];
                     const next =
                       keys[
-                        (keys.indexOf(tab) + (e.key === "ArrowRight" ? 1 : 3)) %
-                          4
+                        (keys.indexOf(tab) +
+                          (e.key === "ArrowRight" ? 1 : keys.length - 1)) %
+                          keys.length
                       ];
                     e.preventDefault();
                     void changeSection(() => {
@@ -391,7 +410,17 @@ export function TaskDetailsView({ id }: { id: string }) {
                     )}
                   </>
                 )}
-                <Sources task={task} stage={stage} />
+                {(!submission || stage.check) && (
+                  <Sources task={task} stage={stage} />
+                )}
+                {submission && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => setTab("evidence")}
+                  >
+                    Доказательства и оценки замечаний
+                  </Button>
+                )}
                 {canConfirmVariant ? (
                   <div className="variant-box">
                     <h3>Подтверждение исполнения</h3>
@@ -506,7 +535,26 @@ export function TaskDetailsView({ id }: { id: string }) {
                   )}
               </div>
             )}
-            {tab === "history" && <VersionHistory task={task} stage={stage} />}
+            {tab === "evidence" && (
+              <StageEvidence
+                key={stage.id}
+                task={task}
+                stage={stage}
+                mentor={mentor}
+                initialSubmission={initialSubmission}
+              />
+            )}
+            {tab === "history" && (
+              <div className="stack">
+                <SubmissionComparison
+                  key={stage.id}
+                  task={task}
+                  stage={stage}
+                />
+                <h3>История отправленных версий</h3>
+                <VersionHistory task={task} stage={stage} />
+              </div>
+            )}
             {tab === "comments" && (
               <div className="stack">
                 <p className="muted">
@@ -565,6 +613,11 @@ export function TaskDetailsView({ id }: { id: string }) {
           </div>
         </Card>
         <aside className="workspace-right">
+          {mentor && inReview && submission && (
+            <Card className="review-panel">
+              <ReviewTimer task={task} stage={stage} submission={submission} />
+            </Card>
+          )}
           {mentor && inReview ? (
             <StageReview
               key={`${stage.id}:${submission?.id}`}

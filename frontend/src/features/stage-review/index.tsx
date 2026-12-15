@@ -5,11 +5,18 @@ import { toast } from "sonner";
 import type { Task, Stage } from "@/shared/api/types";
 import { errorMessage } from "@/shared/api/client";
 import { Button, Card, Field, Input, Modal, Textarea } from "@/shared/ui";
+import { useReviewTimer } from "@/entities/review-workspace";
 import { useTaskActions } from "@/entities/task";
 
 export function StageReview({ task, stage }: { task: Task; stage: Stage }) {
   const actions = useTaskActions(task.id);
   const submission = stage.submissions.at(-1);
+  const timer = useReviewTimer(
+    task.id,
+    stage.id,
+    submission?.id ?? "",
+    !!submission,
+  );
   const findings = submission?.check.findings ?? [];
   const [decisions, setDecisions] = useState<
     Record<string, "confirm" | "dismiss">
@@ -36,7 +43,9 @@ export function StageReview({ task, stage }: { task: Task; stage: Stage }) {
         ),
         comment: comment.trim(),
         use_feedback: useFeedback,
-        ...(minutes === "" ? {} : { minutes: Number(minutes) }),
+        ...(timer.data?.timer || minutes === ""
+          ? {}
+          : { minutes: Number(minutes) }),
       });
       setChoice(null);
       toast.success(
@@ -119,19 +128,21 @@ export function StageReview({ task, stage }: { task: Task; stage: Stage }) {
           </details>
         </label>
       )}
-      <Field
-        label="Время проверки, минут · необязательно"
-        htmlFor="review-minutes"
-      >
-        <Input
-          id="review-minutes"
-          type="number"
-          min="0"
-          max="1440"
-          value={minutes}
-          onChange={(e) => setMinutes(e.target.value)}
-        />
-      </Field>
+      {!timer.isPending && !timer.isError && !timer.data?.timer && (
+        <Field
+          label="Время проверки, минут · необязательно"
+          htmlFor="review-minutes"
+        >
+          <Input
+            id="review-minutes"
+            type="number"
+            min="0"
+            max="1440"
+            value={minutes}
+            onChange={(e) => setMinutes(e.target.value)}
+          />
+        </Field>
+      )}
       {!allEvaluated && (
         <p className="muted small">
           Оцените все замечания, чтобы сохранить решение.

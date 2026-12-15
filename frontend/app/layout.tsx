@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Providers } from "@/app/providers";
 import "@/app/styles/globals.css";
 import "@/app/styles/polish.css";
+import "@/app/styles/review-workspace.css";
 
 export const metadata: Metadata = {
   title: {

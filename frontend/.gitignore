@@ -8,3 +8,8 @@ test-results/
 .env*
 !.env.example
 next-env.d.ts
+
+# Generated from the installed PDF.js version
+/public/pdf.worker.min.mjs
+
+/public/pdfjs-LICENSE.txt
