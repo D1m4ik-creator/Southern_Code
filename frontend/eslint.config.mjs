@@ -7,6 +7,7 @@ export default defineConfig([
   ...nextTs,
   globalIgnores([
     ".next/**",
+    "public/pdf.worker.min.mjs",
     "src/shared/api/schema.d.ts",
     "playwright-report/**",
     "test-results/**",

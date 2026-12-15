@@ -29,6 +29,8 @@ import { initials, cn } from "@/shared/lib/utils";
 import { Button, ErrorState, Modal, Spinner } from "@/shared/ui";
 import { toast } from "sonner";
 import { Brand } from "@/shared/ui/brand";
+import { Notifications } from "@/features/notifications";
+import { ClipboardCheck } from "lucide-react";
 import { ThemeToggle } from "@/shared/ui/theme-toggle";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -98,6 +100,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           title: mentor ? "Задания команды" : "Мои задания",
           icon: LayoutDashboard,
         },
+        ...(mentor
+          ? [
+              {
+                href: "/review-queue",
+                title: "Очередь проверок",
+                icon: ClipboardCheck,
+              },
+            ]
+          : []),
         { href: "/library", title: "Документы завода", icon: Boxes },
         { href: "/knowledge", title: "База знаний", icon: BookOpen },
         { href: "/messages", title: "Сообщения", icon: MessageSquare },
@@ -145,6 +156,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         ))}
       </nav>
       <div className="sidebar-bottom">
+        {!isAdmin && <Notifications />}
         <div className="sidebar-note">
           <span className="status-dot" />
           <strong>

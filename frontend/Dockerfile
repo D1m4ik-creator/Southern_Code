@@ -1,6 +1,7 @@
 FROM node:24-alpine AS dependencies
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY scripts/prepare-pdf.mjs ./scripts/prepare-pdf.mjs
 RUN npm ci
 
 FROM dependencies AS builder

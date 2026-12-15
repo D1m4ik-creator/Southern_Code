@@ -41,3 +41,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## PDF.js
+
+Просмотр страниц PDF и подсветка областей используют `pdfjs-dist` (Mozilla PDF.js), Apache License 2.0. Источник: https://github.com/mozilla/pdf.js . Worker и текст лицензии копируются из установленного пакета в public при `npm ci`; исходные PDF и ключи туда не копируются.
