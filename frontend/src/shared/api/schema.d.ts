@@ -614,7 +614,7 @@ export interface paths {
     put?: never;
     /**
      * Загрузить один документ в задание
-     * @description Ответ 200 — обновлённая карточка, не Document. Найдите новый ID в documents и сохраните version. До 48 документов. Нужен текущий редактируемый этап; завершённые задания файлы не принимают. Общие материалы наставника фиксируются после первой отправки первого этапа. Допустимо до 4 общих изображений или PDF суммарно до 12 МиБ. Их загрузка сбрасывает проверку. Загрузка стажёра сама не включает файл в draft.attachments: после загрузки выполните PUT draft. Multipart целиком до 8 МиБ + 128 КиБ служебных данных.
+     * @description Ответ 200 — обновлённая карточка, не Document. Найдите новый ID в documents и сохраните version. До 48 документов. Нужен редактируемый этап либо новая редакция общего документа наставника на проверке. Завершённые задания файлы не принимают. Общие материалы наставника после первой отправки можно обновить только через supersedes. Допустимо до 4 общих изображений или PDF суммарно до 12 МиБ. Их загрузка сбрасывает проверку. Загрузка стажёра сама не включает файл в draft.attachments: после загрузки выполните PUT draft. Multipart целиком до 8 МиБ + 128 КиБ служебных данных.
      */
     post: operations["uploadTaskFile"];
     delete?: never;
@@ -1412,16 +1412,130 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/tasks/{task}/deadline": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Изменить или удалить срок задания */
+    patch: operations["setTaskDeadline"];
+    trace?: never;
+  };
+  "/api/v1/notifications/stream": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * SSE всех личных уведомлений с восстановлением по ID
+     * @description Новые события раз в секунду, heartbeat примерно раз в 15 секунд. auth_required закрывает поток при истечении JWT или отзыве сеанса. stream_error закрывает поток при ошибке базы. При отсутствии курсора проигрывается вся история.
+     */
+    get: operations["streamTaskNotifications"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task}/files/{file}/revisions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task: string;
+        file: string;
+      };
+      cookie?: never;
+    };
+    /** Редакции документа в порядке загрузки */
+    get: operations["getDocumentRevisions"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task}/files/{file}/locate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task: string;
+        file: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Найти прямоугольник цитаты на странице локально */
+    post: operations["locateDrawingFragment"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task}/stages/{stage}/hints": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Получить следующую подсказку стажёру в редактируемом этапе
+     * @description Третий уровень требует сохранённого непустого значения поля в черновике. После сдачи подсказки сбрасываются.
+     */
+    post: operations["nextStageHint"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    DrawingMatch: {
+      /** @enum {string} */
+      method: "verified_sha256" | "local_ocr";
+      page: number;
+      point?: string;
+      quote: string;
+      rect: number[];
+      confidence: number;
+    };
+    DrawingLocation: {
+      /** @enum {string} */
+      status: "matched" | "not_found" | "unavailable";
+      sha256: string;
+      matches: components["schemas"]["DrawingMatch"][];
+      notice?: string;
+    };
     TaskNotification: {
       /** Format: int64 */
       id: number;
       /** @enum {string} */
       kind:
         | "assigned"
+        | "overdue"
         | "submitted"
         | "resubmitted"
         | "help"
@@ -1437,6 +1551,8 @@ export interface components {
       read_at?: string;
     };
     QueueItem: {
+      /** Format: date-time */
+      due_at?: string;
       task_id: string;
       title: string;
       /** Format: int64 */
@@ -1516,6 +1632,7 @@ export interface components {
         submitted_value: string;
         source?: components["schemas"]["Source"];
         source_url?: string;
+        automatic?: components["schemas"]["DrawingMatch"][];
         /** @enum {string} */
         locator_status: "unresolved" | "curated_reference" | "mentor_attested";
         attestation?: components["schemas"]["ProofEvidence"];
@@ -2003,6 +2120,15 @@ export interface components {
     };
     /** @description locked → working → in_review → accepted; возврат in_review → changes_requested → in_review. Черновик/проверка/помощь доступны в working или changes_requested. Комментарии и AI — в незаблокированном этапе. */
     Stage: {
+      /** @description История подсказок по ID поля в текущей попытке */
+      hints?: {
+        [key: string]: {
+          level: number;
+          text: string;
+          reference?: string;
+          file?: string;
+        }[];
+      };
       /** @description ID из API. Встроенные: requirements, blank, equipment, route; пользовательские и diagram: step-1, step-2 и т. д. Не хардкодьте список. */
       id: string;
       title: string;
@@ -2021,6 +2147,9 @@ export interface components {
       feedback_draft?: string;
     };
     Document: {
+      revision?: string;
+      supersedes?: string;
+      root_id?: string;
       /** @description ID, выданный сервером. */
       id: string;
       name: string;
@@ -2038,6 +2167,8 @@ export interface components {
     };
     /** @description Полная карточка только для назначенных участников. Поля status нет: берите сводку /tasks либо определяйте по текущему этапу/completed_at. */
     Task: {
+      /** Format: date-time */
+      due_at?: string;
       /** @description ID, выданный сервером. */
       id: string;
       title: string;
@@ -3367,6 +3498,10 @@ export interface operations {
     requestBody: {
       content: {
         "multipart/form-data": {
+          /** @description Обязательно при supersedes */
+          revision?: string;
+          /** @description ID актуальной редакции */
+          supersedes?: string;
           /**
            * Format: binary
            * @description Ровно один непустой TXT/MD (UTF-8, до 3000 символов), PDF, PNG или JPEG. Размер до 8 МиБ (8388608 байт). Имя до 220 байт, без разделителей пути. PDF должен содержать конечный %%EOF; изображение до 50 млн пикселей.
@@ -4066,6 +4201,203 @@ export interface operations {
         };
         content?: never;
       };
+    };
+  };
+  setTaskDeadline: {
+    parameters: {
+      query?: never;
+      header: {
+        "X-CSRF-Protection": "1";
+      };
+      path: {
+        task: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          /** Format: int64 */
+          version: number;
+          due_at: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description Task с новой version */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Task"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      /** @description Устаревшая версия */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      422: components["responses"]["Validation"];
+    };
+  };
+  streamTaskNotifications: {
+    parameters: {
+      query?: {
+        after?: number;
+      };
+      header?: {
+        /** @description Имеет приоритет над after */
+        "Last-Event-ID"?: number;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description События notification с id и JSON TaskNotification, auth_required или stream_error без id */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example id: 43
+           *     event: notification
+           *     data: {"id":43,"kind":"overdue","task_id":"task-id"}
+           */
+          "text/event-stream": string;
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      422: components["responses"]["Validation"];
+    };
+  };
+  getDocumentRevisions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task: string;
+        file: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Неизменяемые файлы в цепочке редакций */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            root_id: string;
+            items: components["schemas"]["Document"][];
+          };
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  locateDrawingFragment: {
+    parameters: {
+      query?: never;
+      header: {
+        "X-CSRF-Protection": "1";
+      };
+      path: {
+        task: string;
+        file: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          query: string;
+          page: number;
+        };
+      };
+    };
+    responses: {
+      /** @description Результат с явным статусом распознавания */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DrawingLocation"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      422: components["responses"]["Validation"];
+      /** @description OCR занят */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  nextStageHint: {
+    parameters: {
+      query?: never;
+      header: {
+        "X-CSRF-Protection": "1";
+      };
+      path: {
+        /** @description Task.id. */
+        task: components["parameters"]["TaskID"];
+        /** @description Task.stages[].id; в том числе step-1 и другие пользовательские этапы. */
+        stage: components["parameters"]["StageID"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          version: number;
+          /** @example contact */
+          field: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Task с обновлёнными hints и version */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Task"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      /** @description Конфликт версии или нет доступа к редактированию или исчерпаны подсказки */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      422: components["responses"]["Validation"];
     };
   };
 }

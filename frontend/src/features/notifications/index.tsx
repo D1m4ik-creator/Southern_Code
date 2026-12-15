@@ -12,6 +12,7 @@ import { formatDate } from "@/shared/lib/utils";
 type Notification = Schema<"TaskNotification">;
 const labels = {
   assigned: "Назначено задание",
+  overdue: "Срок задания истёк",
   submitted: "Работа сдана",
   resubmitted: "Повторная сдача",
   help: "Запрос помощи",
