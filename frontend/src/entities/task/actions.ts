@@ -33,11 +33,34 @@ export function useTaskActions(taskId: string) {
             init = { method, body };
           } else init = json(method, { ...body, version: current.version });
           try {
+            // Resolve timer inside the same task queue as the decision. A timer may
+            // have been started by another component since the form was opened.
+            if (path.endsWith("/review") && !(body instanceof FormData)) {
+              const stageId = decodeURIComponent(path.split("/")[2]);
+              const submission = current.stages
+                .find((s) => s.id === stageId)
+                ?.submissions.at(-1);
+              if (submission) {
+                const timer = await api<Schema<"ReviewTimerResponse">>(
+                  `/tasks/${encodeURIComponent(taskId)}/stages/${encodeURIComponent(stageId)}/submissions/${encodeURIComponent(submission.id)}/timer`,
+                );
+                if (timer.timer && init.body) {
+                  const input = JSON.parse(String(init.body));
+                  delete input.minutes;
+                  init = json(method, input);
+                }
+              }
+            }
             const result = await api<Task>(
               `/tasks/${encodeURIComponent(taskId)}${path}`,
               init,
             );
             client.setQueryData(taskKey(taskId), result);
+            void client.invalidateQueries({
+              queryKey: ["review-workspace", taskId],
+            });
+            void client.invalidateQueries({ queryKey: ["review-queue"] });
+            void client.invalidateQueries({ queryKey: ["notifications"] });
             void client.invalidateQueries({ queryKey: ["dashboard"] });
             void client.invalidateQueries({ queryKey: ["learning"] });
             void client.invalidateQueries({ queryKey: ["analytics"] });
@@ -68,6 +91,18 @@ export function useTaskActions(taskId: string) {
   return {
     pending: pending > 0,
     acknowledgeConflict: () => conflicts.delete(taskId),
+    workspace: (
+      stage: string,
+      submission: string,
+      resource: string,
+      body: Record<string, unknown>,
+      method = "PUT",
+    ) =>
+      mutate(
+        `${stagePath(stage)}/submissions/${encodeURIComponent(submission)}/${resource}`,
+        method,
+        body,
+      ),
     save: (
       stage: string,
       fields: Record<string, string>,
