@@ -1,8 +1,12 @@
 package api
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"slices"
 
 	"github.com/D1m4ik-creator/Southern_Code/backend/internal/mentor"
@@ -64,6 +68,7 @@ type evidenceRow struct {
 	LocatorStatus  string                  `json:"locator_status"`
 	Attestation    *mentor.FindingEvidence `json:"attestation,omitempty"`
 	Document       *mentor.Document        `json:"document,omitempty"`
+	Automatic      []drawingMatch          `json:"automatic,omitempty"`
 }
 
 func (srv *server) findingEvidence(w http.ResponseWriter, r *http.Request, u mentor.User) error {
@@ -75,6 +80,11 @@ func (srv *server) findingEvidence(w http.ResponseWriter, r *http.Request, u men
 	if err != nil {
 		return err
 	}
+	respond(w, 200, map[string]any{"submission_id": sub.ID, "items": srv.evidenceRows(task, sub)})
+	return nil
+}
+
+func (srv *server) evidenceRows(task *mentor.Task, sub *mentor.Submission) []evidenceRow {
 	rows := []evidenceRow{}
 	sources := append(slices.Clone(sub.Check.Sources), task.Part.Sources...)
 	for _, f := range sub.Check.Findings {
@@ -86,6 +96,10 @@ func (srv *server) findingEvidence(w http.ResponseWriter, r *http.Request, u men
 				row.LocatorStatus = "curated_reference"
 				if srv.available(source.File) {
 					row.SourceURL = "/api/v1/library/" + url.PathEscape(source.File)
+					if data, err := os.ReadFile(filepath.Join(srv.DataDir, source.File)); err == nil {
+						hash := sha256.Sum256(data)
+						row.Automatic = automaticFindingLocation(hex.EncodeToString(hash[:]), f)
+					}
 				}
 				break
 			}
@@ -104,13 +118,13 @@ func (srv *server) findingEvidence(w http.ResponseWriter, r *http.Request, u men
 			if task.Documents[i].ID == documentID {
 				row.Document = &task.Documents[i]
 				row.SourceURL = "/api/v1/tasks/" + task.ID + "/files/" + documentID
+				row.Automatic = automaticFindingLocation(task.Documents[i].SHA256, f)
 				break
 			}
 		}
 		rows = append(rows, row)
 	}
-	respond(w, 200, map[string]any{"submission_id": sub.ID, "items": rows})
-	return nil
+	return rows
 }
 func (srv *server) attestEvidence(w http.ResponseWriter, r *http.Request, u mentor.User) error {
 	var in struct {

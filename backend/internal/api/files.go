@@ -113,14 +113,15 @@ func (srv *server) upload(w http.ResponseWriter, r *http.Request, u mentor.User)
 		return err
 	}
 	stageID := r.PostForm.Get("stage_id")
+	supersedes := r.PostForm.Get("supersedes")
 	current := t.Current()
-	if current == nil || !current.Editable() {
+	if current == nil || (!current.Editable() && !(u.Role == mentor.Mentor && supersedes != "" && current.Status == mentor.InReview)) {
 		return mentor.ErrState
 	}
 	if (u.Role == mentor.Trainee && stageID != current.ID) || (u.Role == mentor.Mentor && stageID != "") {
 		return mentor.ErrForbidden
 	}
-	if u.Role == mentor.Mentor && t.Stages[0].Latest() != nil {
+	if u.Role == mentor.Mentor && t.Stages[0].Latest() != nil && supersedes == "" {
 		return mentor.Invalid("общие материалы фиксируются при первой отправке")
 	}
 	file, header, err := r.FormFile("file")
@@ -139,9 +140,15 @@ func (srv *server) upload(w http.ResponseWriter, r *http.Request, u mentor.User)
 	doc.Author = u.Login
 	doc.StageID = stageID
 	doc.CreatedAt = now()
+	if err := prepareRevision(t, &doc, r.PostForm.Get("revision"), supersedes, u); err != nil {
+		return err
+	}
 	if u.Role == mentor.Mentor && !strings.HasPrefix(doc.ContentType, "text/") {
 		bytes, count := doc.Size, 1
 		for _, existing := range t.Documents {
+			if existing.ID == supersedes || slices.ContainsFunc(t.Documents, func(d mentor.Document) bool { return d.Supersedes == existing.ID }) {
+				continue
+			}
 			if existing.StageID == "" && !strings.HasPrefix(existing.ContentType, "text/") {
 				bytes += existing.Size
 				count++
@@ -218,6 +225,10 @@ func (srv *server) evidence(ctx context.Context, t *mentor.Task, ids []string, i
 	var files []llm.File
 	total := 0
 	for _, d := range t.Documents {
+		// Explicit attachment IDs keep the exact historical revision. Brief context uses latest only.
+		if !slices.Contains(ids, d.ID) && slices.ContainsFunc(t.Documents, func(other mentor.Document) bool { return other.Supersedes == d.ID }) {
+			continue
+		}
 		if !slices.Contains(ids, d.ID) && !(includeBrief && d.StageID == "") {
 			continue
 		}

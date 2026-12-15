@@ -95,7 +95,7 @@ func TestMCPMentorGroupsAndAssignments(t *testing.T) {
 	second := w.login("second")
 	w.request("POST", apiPrefix+"/trainees", second, map[string]string{"login": "student2", "name": "Стажёр 2", "password": "testing-student2"}, 201, nil)
 	a, b := w.personalKey(w.mentorToken, false, 201), w.personalKey(second, false, 201)
-	for key, want := range map[string]int{testMCP: 10, a: 20, b: 20} {
+	for key, want := range map[string]int{testMCP: 10, a: 24, b: 24} {
 		var resp struct {
 			Result struct {
 				Tools []struct {

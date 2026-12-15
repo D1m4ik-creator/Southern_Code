@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS task_notifications (
  read_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS notifications_recipient ON task_notifications(recipient,id DESC);
+ALTER TABLE task_notifications ADD COLUMN IF NOT EXISTS deadline_key text;
+CREATE UNIQUE INDEX IF NOT EXISTS notifications_deadline ON task_notifications(recipient,task_id,deadline_key) WHERE deadline_key IS NOT NULL;
 
 -- The event and the task change commit together, including assignments from other adapters.
 CREATE OR REPLACE FUNCTION notify_task_changes() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -17,6 +19,7 @@ DECLARE
  recipient_login text;
  event_kind text;
 BEGIN
+ PERFORM pg_advisory_xact_lock(509843275);
  IF TG_OP='INSERT' THEN
    INSERT INTO task_notifications(recipient,task_id,stage_id,kind)
    VALUES(NEW.trainee,NEW.id,NEW.body->'stages'->0->>'id','assigned');

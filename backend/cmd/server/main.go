@@ -125,6 +125,24 @@ func run(addr string) error {
 		return err
 	}
 	cancel()
+	workerCtx, stopWorker := context.WithCancel(parent)
+	defer stopWorker()
+	go func() {
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+		for {
+			tickCtx, tickCancel := context.WithTimeout(workerCtx, 10*time.Second)
+			if err := db.GenerateOverdue(tickCtx); err != nil && workerCtx.Err() == nil {
+				slog.Error("overdue notification worker", "error", err)
+			}
+			tickCancel()
+			select {
+			case <-workerCtx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
 	specPath := os.Getenv("OPENAPI_PATH")
 	if specPath == "" {
 		specPath = "../docs/openapi.yaml"

@@ -12,6 +12,8 @@ import (
 type Repository interface {
 	workflow.Tasks
 	Notifications(context.Context, string, int64, int64) ([]mentor.Notification, error)
+	NotificationsAfter(context.Context, string, int64, int64) ([]mentor.Notification, error)
+	GenerateOverdue(context.Context) error
 	ReadNotification(context.Context, string, int64) error
 	Accounts(context.Context) ([]mentor.Account, error)
 	AddAccount(context.Context, mentor.Account, string) error

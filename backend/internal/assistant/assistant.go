@@ -138,7 +138,7 @@ func (e Engine) contextFor(t *mentor.Task, s *mentor.Stage, docID, question stri
 			found = true
 		}
 		attached := b.Work != nil && slices.Contains(b.Work.Attachments, d.ID)
-		if d.ID != docID && !attached && d.StageID != "" {
+		if d.ID != docID && !attached && (d.StageID != "" || slices.ContainsFunc(t.Documents, func(other mentor.Document) bool { return other.Supersedes == d.ID })) {
 			continue
 		}
 		b.Sources = append(b.Sources, mentor.Source{ID: d.ID, Reference: d.Name, Text: d.Excerpt})

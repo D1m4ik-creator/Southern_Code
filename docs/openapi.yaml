@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Платформа наставничества — REST API
-  version: 2.3.0
+  version: 2.4.0
   description: 'Контракт текущего Go backend для разработки фронтенда.
 
 
@@ -39,7 +39,7 @@ info:
 
 
     Все ответы получают Cache-Control: no-store и X-Content-Type-Options: nosniff. Разрешённые Origin задаёт сервер:
-    CORS с credentials: GET/POST/PUT/PATCH/DELETE/OPTIONS, разрешены Content-Type/X-CSRF-Protection,
+    CORS с credentials: GET/POST/PUT/PATCH/DELETE/OPTIONS, разрешены Content-Type/X-CSRF-Protection/Last-Event-ID,
     доступен Content-Disposition. Preflight разрешённого
     Origin возвращает 204. Неизвестный маршрут и неверный HTTP-метод могут возвращать стандартный text/plain ответ
     net/http (404/405), а не JSON Error.'
@@ -1116,8 +1116,8 @@ paths:
         '500':
           $ref: '#/components/responses/Internal'
       description: 'Ответ 200 — обновлённая карточка, не Document. Найдите новый ID в documents и сохраните version.
-        До 48 документов. Нужен текущий редактируемый этап; завершённые задания файлы не принимают. Общие материалы
-        наставника фиксируются после первой отправки первого этапа. Допустимо до 4 общих изображений или PDF суммарно до 12 МиБ.
+        До 48 документов. Нужен редактируемый этап либо новая редакция общего документа наставника на проверке. Завершённые задания файлы не принимают. Общие материалы
+        наставника после первой отправки можно обновить только через supersedes. Допустимо до 4 общих изображений или PDF суммарно до 12 МиБ.
         Их загрузка сбрасывает проверку. Загрузка стажёра
         сама не включает файл в draft.attachments: после загрузки выполните PUT draft. Multipart целиком до 8 МиБ
         + 128 КиБ служебных данных.'
@@ -1134,6 +1134,8 @@ paths:
               - file
               - version
               properties:
+                revision: {type: string, maxLength: 100, description: Обязательно при supersedes}
+                supersedes: {type: string, description: ID актуальной редакции}
                 file:
                   type: string
                   format: binary
@@ -2120,6 +2122,142 @@ paths:
           description: Устаревшая version либо недопустимый переход состояния
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/v1/tasks/{task}/deadline:
+    patch:
+      operationId: setTaskDeadline
+      summary: Изменить или удалить срок задания
+      parameters:
+        - {name: task, in: path, required: true, schema: {type: string}}
+        - {name: X-CSRF-Protection, in: header, required: true, schema: {type: string, const: '1'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, due_at]
+              properties:
+                version: {type: integer, format: int64, minimum: 1}
+                due_at:
+                  oneOf:
+                    - {type: string, format: date-time}
+                    - {type: 'null'}
+      responses:
+        '200':
+          description: Task с новой version
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: Устаревшая версия}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/notifications/stream:
+    get:
+      operationId: streamTaskNotifications
+      summary: SSE всех личных уведомлений с восстановлением по ID
+      description: Новые события раз в секунду, heartbeat примерно раз в 15 секунд. auth_required закрывает поток при истечении JWT или отзыве сеанса. stream_error закрывает поток при ошибке базы. При отсутствии курсора проигрывается вся история.
+      parameters:
+        - {name: after, in: query, schema: {type: integer, format: int64, minimum: 0}}
+        - {name: Last-Event-ID, in: header, description: Имеет приоритет над after, schema: {type: integer, format: int64, minimum: 0}}
+      responses:
+        '200':
+          description: События notification с id и JSON TaskNotification, auth_required или stream_error без id
+          content:
+            text/event-stream:
+              schema: {type: string}
+              example: "id: 43\nevent: notification\ndata: {\"id\":43,\"kind\":\"overdue\",\"task_id\":\"task-id\"}\n\n"
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Validation'}
+  /api/v1/tasks/{task}/files/{file}/revisions:
+    parameters:
+      - {name: task, in: path, required: true, schema: {type: string}}
+      - {name: file, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: getDocumentRevisions
+      summary: Редакции документа в порядке загрузки
+      responses:
+        '200':
+          description: Неизменяемые файлы в цепочке редакций
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [root_id, items]
+                properties:
+                  root_id: {type: string}
+                  items: {type: array, items: {$ref: '#/components/schemas/Document'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/tasks/{task}/files/{file}/locate:
+    parameters:
+      - {name: task, in: path, required: true, schema: {type: string}}
+      - {name: file, in: path, required: true, schema: {type: string}}
+    post:
+      operationId: locateDrawingFragment
+      summary: Найти прямоугольник цитаты на странице локально
+      parameters:
+        - {name: X-CSRF-Protection, in: header, required: true, schema: {type: string, const: '1'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [query, page]
+              properties:
+                query: {type: string, minLength: 1, maxLength: 200}
+                page: {type: integer, minimum: 1, maximum: 10000}
+      responses:
+        '200':
+          description: Результат с явным статусом распознавания
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DrawingLocation'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Validation'}
+        '429': {description: OCR занят}
+  /api/v1/tasks/{task}/stages/{stage}/hints:
+    post:
+      operationId: nextStageHint
+      summary: Получить следующую подсказку стажёру в редактируемом этапе
+      description: Третий уровень требует сохранённого непустого значения поля в черновике. После сдачи подсказки сбрасываются.
+      parameters:
+        - {$ref: '#/components/parameters/TaskID'}
+        - {$ref: '#/components/parameters/StageID'}
+        - {name: X-CSRF-Protection, in: header, required: true, schema: {type: string, const: '1'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, field]
+              properties:
+                version: {type: integer, minimum: 1}
+                field: {type: string, example: contact}
+      responses:
+        '200':
+          description: Task с обновлёнными hints и version
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: Конфликт версии или нет доступа к редактированию или исчерпаны подсказки}
+        '422': {$ref: '#/components/responses/Validation'}
 components:
   securitySchemes:
     accessCookie:
@@ -2339,6 +2477,29 @@ components:
             type: string
             format: binary
   schemas:
+    DrawingMatch:
+      type: object
+      required: [method, page, quote, rect, confidence]
+      properties:
+        method: {type: string, enum: [verified_sha256, local_ocr]}
+        page: {type: integer, minimum: 1}
+        point: {type: string}
+        quote: {type: string}
+        rect:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items: {type: number, minimum: 0, maximum: 1}
+        confidence: {type: number, minimum: 0, maximum: 1}
+    DrawingLocation:
+      type: object
+      required: [status, sha256, matches]
+      properties:
+        status: {type: string, enum: [matched, not_found, unavailable]}
+        sha256: {type: string}
+        matches: {type: array, items: {$ref: '#/components/schemas/DrawingMatch'}}
+        notice: {type: string}
+
     TaskNotification:
       type: object
       required:
@@ -2356,6 +2517,7 @@ components:
           type: string
           enum:
           - assigned
+          - overdue
           - submitted
           - resubmitted
           - help
@@ -2390,6 +2552,7 @@ components:
       - added_files
       - removed_files
       properties:
+        due_at: {type: string, format: date-time}
         task_id:
           type: string
         title:
@@ -2612,6 +2775,7 @@ components:
                 $ref: '#/components/schemas/Source'
               source_url:
                 type: string
+              automatic: {type: array, items: {$ref: "#/components/schemas/DrawingMatch"}}
               locator_status:
                 type: string
                 enum:
@@ -3603,6 +3767,20 @@ components:
     Stage:
       type: object
       properties:
+        hints:
+          type: object
+          description: История подсказок по ID поля в текущей попытке
+          additionalProperties:
+            type: array
+            maxItems: 3
+            items:
+              type: object
+              required: [level, text]
+              properties:
+                level: {type: integer, minimum: 1, maximum: 3}
+                text: {type: string}
+                reference: {type: string}
+                file: {type: string}
         id:
           type: string
           description: 'ID из API. Встроенные: requirements, blank, equipment, route; пользовательские и diagram:
@@ -3654,6 +3832,9 @@ components:
     Document:
       type: object
       properties:
+        revision: {type: string, maxLength: 100}
+        supersedes: {type: string}
+        root_id: {type: string}
         id:
           type: string
           description: ID, выданный сервером.
@@ -3691,6 +3872,7 @@ components:
     Task:
       type: object
       properties:
+        due_at: {type: string, format: date-time}
         id:
           type: string
           description: ID, выданный сервером.

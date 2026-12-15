@@ -46,14 +46,19 @@ type searchInput struct {
 }
 
 func (srv *server) connectorServer(personal bool) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "southern-code", Version: "1.1.0"}, nil)
+	server := mcp.NewServer(&mcp.Implementation{Name: "southern-code", Version: "1.2.0"}, nil)
 	addTool(server, "get_progress", "Прогресс стажёров, очередь на проверку и запросы помощи.", true,
 		func(ctx context.Context, _ struct{}) (any, error) {
 			return srv.progress(ctx, connectorActor(ctx))
 		})
 	addTool(server, "get_task", "Задание, инструкции, исходные требования, журнал обсуждения и версии работ.", true,
 		func(ctx context.Context, in taskInput) (any, error) {
-			return srv.Store.Task(ctx, connectorActor(ctx).Login, in.TaskID)
+			actor := connectorActor(ctx)
+			task, err := srv.Store.Task(ctx, actor.Login, in.TaskID)
+			if err != nil {
+				return nil, err
+			}
+			return task.For(actor), nil
 		})
 	addTool(server, "get_submission", "Присланные версии этапа с проверками и решениями наставника.", true,
 		func(ctx context.Context, in stepInput) (any, error) {
@@ -153,6 +158,7 @@ func (srv *server) connectorServer(personal bool) *mcp.Server {
 	if personal {
 		srv.registerLearningTools(server)
 		srv.registerAssignmentTools(server)
+		srv.registerReviewTools(server)
 	}
 	return server
 }

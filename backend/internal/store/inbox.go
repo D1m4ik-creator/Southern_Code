@@ -25,3 +25,36 @@ func (s *Store) ReadNotification(ctx context.Context, login string, id int64) er
 	}
 	return err
 }
+
+func (s *Store) NotificationsAfter(ctx context.Context, login string, after, limit int64) ([]mentor.Notification, error) {
+	rows, err := s.db.Query(ctx, `SELECT n.id,n.kind,n.task_id,t.body->>'title',n.stage_id,n.created_at,n.read_at
+ FROM task_notifications n JOIN tasks t ON t.id=n.task_id
+ WHERE n.recipient=$1 AND n.id>$2 ORDER BY n.id LIMIT $3`, login, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[mentor.Notification])
+}
+
+// GenerateOverdue runs concurrently on multiple API instances safely.
+func (s *Store) GenerateOverdue(ctx context.Context) error {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(509843275)"); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO task_notifications(recipient,task_id,stage_id,kind,deadline_key)
+ SELECT recipients.login,t.id,current_stage.value->>'id','overdue',t.body->>'due_at'
+ FROM tasks t
+ CROSS JOIN LATERAL (SELECT value FROM jsonb_array_elements(t.body->'stages') WHERE value->>'status'<>'accepted' LIMIT 1) current_stage
+ CROSS JOIN LATERAL (VALUES(t.mentor),(t.trainee)) recipients(login)
+ WHERE t.body->>'due_at' IS NOT NULL AND (t.body->>'due_at')::timestamptz < now()
+ ON CONFLICT(recipient,task_id,deadline_key) WHERE deadline_key IS NOT NULL DO NOTHING`)
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}

@@ -56,6 +56,7 @@ type User struct {
 }
 
 type Task struct {
+	DueAt        *time.Time                  `json:"due_at,omitempty"`
 	Proof        map[string]*SubmissionProof `json:"proof,omitempty"`
 	ReviewTimers map[string]*ReviewTimer     `json:"review_timers,omitempty"`
 	ID           string                      `json:"id"`
@@ -76,6 +77,9 @@ type Task struct {
 }
 
 type Document struct {
+	Revision    string    `json:"revision,omitempty"`
+	Supersedes  string    `json:"supersedes,omitempty"`
+	RootID      string    `json:"root_id,omitempty"`
 	ID          string    `json:"id"`
 	Name        string    `json:"name"`
 	ContentType string    `json:"content_type"`
@@ -89,16 +93,17 @@ type Document struct {
 
 type Stage struct {
 	Instruction
-	Criteria      []string     `json:"criteria,omitempty"`
-	RequireFile   bool         `json:"require_file,omitempty"`
-	Status        string       `json:"status"`
-	Help          string       `json:"help,omitempty"`
-	HelpAt        *time.Time   `json:"help_at,omitempty"`
-	Draft         *Work        `json:"draft,omitempty"`
-	Check         *Check       `json:"check,omitempty"`
-	Submissions   []Submission `json:"submissions"`
-	Comments      []Comment    `json:"comments"`
-	FeedbackDraft string       `json:"feedback_draft,omitempty"`
+	Hints         map[string][]Hint `json:"hints,omitempty"`
+	Criteria      []string          `json:"criteria,omitempty"`
+	RequireFile   bool              `json:"require_file,omitempty"`
+	Status        string            `json:"status"`
+	Help          string            `json:"help,omitempty"`
+	HelpAt        *time.Time        `json:"help_at,omitempty"`
+	Draft         *Work             `json:"draft,omitempty"`
+	Check         *Check            `json:"check,omitempty"`
+	Submissions   []Submission      `json:"submissions"`
+	Comments      []Comment         `json:"comments"`
+	FeedbackDraft string            `json:"feedback_draft,omitempty"`
 }
 
 type Work struct {
@@ -259,6 +264,7 @@ func (s *Stage) Submit(now time.Time) error {
 	s.Check = nil
 	s.Help = ""
 	s.HelpAt = nil
+	s.Hints = nil
 	return nil
 }
 

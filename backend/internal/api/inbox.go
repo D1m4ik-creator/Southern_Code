@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"math"
 	"net/http"
 	"sort"
@@ -11,6 +12,9 @@ import (
 )
 
 func (s *server) notifications(w http.ResponseWriter, r *http.Request, u mentor.User) error {
+	if err := s.Store.GenerateOverdue(r.Context()); err != nil {
+		return err
+	}
 	before, err := number(r, "before", 0, math.MaxInt64)
 	if err != nil {
 		return err
@@ -40,6 +44,7 @@ func (s *server) readNotification(w http.ResponseWriter, r *http.Request, u ment
 }
 
 type queueItem struct {
+	DueAt        *time.Time  `json:"due_at,omitempty"`
 	TaskID       string      `json:"task_id"`
 	Title        string      `json:"title"`
 	Version      int64       `json:"version"`
@@ -58,18 +63,26 @@ type queueItem struct {
 }
 
 func (s *server) reviewQueue(w http.ResponseWriter, r *http.Request, u mentor.User) error {
-	if u.Role != mentor.Mentor {
-		return mentor.ErrForbidden
+	items, err := s.queue(r.Context(), u, r.URL.Query().Get("kind"), r.URL.Query().Get("trainee"))
+	if err != nil {
+		return err
 	}
-	filter := r.URL.Query().Get("kind")
+	respond(w, 200, items)
+	return nil
+}
+
+func (s *server) queue(ctx context.Context, u mentor.User, filter, trainee string) ([]queueItem, error) {
+	if u.Role != mentor.Mentor {
+		return nil, mentor.ErrForbidden
+	}
 	switch filter {
 	case "", "submitted", "resubmitted", "changes_requested", "help":
 	default:
-		return mentor.Invalid("проверьте тип события")
+		return nil, mentor.Invalid("проверьте тип события")
 	}
-	tasks, err := s.Store.LearningTasks(r.Context(), u.Login, r.URL.Query().Get("trainee"))
+	tasks, err := s.Store.LearningTasks(ctx, u.Login, trainee)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	items := []queueItem{}
 	for i := range tasks {
@@ -80,6 +93,7 @@ func (s *server) reviewQueue(w http.ResponseWriter, r *http.Request, u mentor.Us
 		}
 		n := len(stage.Submissions)
 		q := queueItem{TaskID: t.ID, Title: t.Title, Version: t.Version, Trainee: t.Trainee, StageID: stage.ID, StageTitle: stage.Title, Help: stage.Help, Attempt: n, Changed: []string{}}
+		q.DueAt = t.DueAt
 		if sub := stage.Latest(); sub != nil {
 			q.SubmissionID = sub.ID
 			q.Since = sub.SubmittedAt
@@ -113,6 +127,5 @@ func (s *server) reviewQueue(w http.ResponseWriter, r *http.Request, u mentor.Us
 		}
 	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].Since.Before(items[j].Since) })
-	respond(w, 200, items)
-	return nil
+	return items, nil
 }
