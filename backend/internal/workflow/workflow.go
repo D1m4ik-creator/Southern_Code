@@ -34,6 +34,9 @@ func (s Service) EditStage(ctx context.Context, actor mentor.User, requiredRole,
 	if requiredRole != "" && actor.Role != requiredRole {
 		return nil, mentor.ErrForbidden
 	}
+	if AuditFrom(ctx).Actor == "" {
+		ctx = WithAudit(ctx, actor.Login, "Изменено задание")
+	}
 	task, err := s.Tasks.Task(ctx, actor.Login, taskID)
 	if err != nil {
 		return nil, err

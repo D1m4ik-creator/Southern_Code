@@ -56,6 +56,8 @@ type User struct {
 }
 
 type Task struct {
+	RestoredAt   *time.Time                  `json:"restored_at,omitempty"`
+	RestoredFrom int64                       `json:"restored_from,omitempty"`
 	DueAt        *time.Time                  `json:"due_at,omitempty"`
 	Proof        map[string]*SubmissionProof `json:"proof,omitempty"`
 	ReviewTimers map[string]*ReviewTimer     `json:"review_timers,omitempty"`

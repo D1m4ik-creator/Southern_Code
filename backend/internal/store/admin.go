@@ -91,6 +91,9 @@ func (s *Store) AssignMentor(ctx context.Context, login, target string) (mentor.
 		return empty, err
 	}
 	defer tx.Rollback(ctx)
+	if err := setTaskAudit(ctx, tx); err != nil {
+		return empty, err
+	}
 	a, err := readAccount(tx.QueryRow(ctx, "SELECT "+accountFields+" FROM users WHERE login=$1 AND role='trainee' FOR UPDATE", login))
 	if err != nil || a.Supervisor == target {
 		return a, err

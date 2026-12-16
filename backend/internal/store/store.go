@@ -23,6 +23,9 @@ var schema string
 //go:embed inbox.sql
 var inboxSchema string
 
+//go:embed task_history.sql
+var taskHistorySchema string
+
 type Store struct {
 	db              *pgxpool.Pool
 	missingUserHash []byte
@@ -71,7 +74,7 @@ func (s *Store) initUsers(ctx context.Context, login, password, mentorPassword, 
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(509843274)"); err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, schema+"\n"+inboxSchema); err != nil {
+	if _, err = tx.Exec(ctx, schema+"\n"+inboxSchema+"\n"+taskHistorySchema); err != nil {
 		return err
 	}
 	if login != "" {
@@ -226,6 +229,9 @@ func (s *Store) Save(ctx context.Context, t *mentor.Task, attachment []byte) err
 		return err
 	}
 	defer tx.Rollback(ctx)
+	if err := setTaskAudit(ctx, tx); err != nil {
+		return err
+	}
 	oldVersion := t.Version
 	t.Version++
 	t.UpdatedAt = time.Now().UTC()

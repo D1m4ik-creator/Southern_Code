@@ -90,7 +90,11 @@ func (srv *server) upload(w http.ResponseWriter, r *http.Request, u mentor.User)
 	if err != nil {
 		return err
 	}
-	if t.CompletedAt != nil || len(t.Documents) >= 48 {
+	archived, err := srv.Store.DocumentHistory(r.Context(), u.Login, t.ID)
+	if err != nil {
+		return err
+	}
+	if t.CompletedAt != nil || len(archived) >= 48 {
 		return mentor.ErrState
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxFileSize+128*1024)
@@ -200,7 +204,11 @@ func (srv *server) download(w http.ResponseWriter, r *http.Request, u mentor.Use
 		return err
 	}
 	id := r.PathValue("file")
-	for _, d := range t.Documents {
+	archived, err := srv.Store.DocumentHistory(r.Context(), u.Login, t.ID)
+	if err != nil {
+		return err
+	}
+	for _, d := range archived {
 		if d.ID != id {
 			continue
 		}

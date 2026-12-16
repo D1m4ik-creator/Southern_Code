@@ -130,6 +130,7 @@ func (srv *server) requireSession(f endpoint) http.HandlerFunc {
 		u, err := srv.Store.SessionUser(r.Context(), c.Subject, c.SessionID)
 		if err == nil {
 			ctx := context.WithValue(r.Context(), sessionKey{}, c.SessionID)
+			ctx = workflow.WithAudit(ctx, u.Login, taskAction(r))
 			err = f(w, r.WithContext(ctx), u)
 		}
 		if err != nil {

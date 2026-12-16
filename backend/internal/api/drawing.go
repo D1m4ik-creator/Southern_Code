@@ -63,7 +63,13 @@ func (s *server) documentRevisions(w http.ResponseWriter, r *http.Request, u men
 	if err != nil {
 		return err
 	}
-	d, ok := documentByID(t, r.PathValue("file"))
+	archived, err := s.Store.DocumentHistory(r.Context(), u.Login, t.ID)
+	if err != nil {
+		return err
+	}
+	historyTask := *t
+	historyTask.Documents = archived
+	d, ok := documentByID(&historyTask, r.PathValue("file"))
 	if !ok {
 		return mentor.ErrNotFound
 	}
@@ -72,7 +78,7 @@ func (s *server) documentRevisions(w http.ResponseWriter, r *http.Request, u men
 		root = d.ID
 	}
 	items := []mentor.Document{}
-	for _, v := range t.Documents {
+	for _, v := range archived {
 		if v.ID == root || v.RootID == root {
 			items = append(items, v)
 		}

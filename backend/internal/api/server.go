@@ -57,6 +57,7 @@ func New(cfg Config) http.Handler {
 			return h(w, r, u)
 		}))
 	}
+	srv.taskHistoryRoutes(register)
 	register("GET", "/me", srv.me)
 	register("GET", "/admin/users", srv.accounts)
 	register("POST", "/admin/users", srv.addAccount)

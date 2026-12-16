@@ -526,6 +526,74 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/tasks/{task}/history": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Полные сохранённые версии задания от новых к старым */
+    get: operations["taskVersionHistory"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task}/history/{revision}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Просмотр полного снимка без изменения задания */
+    get: operations["taskVersionSnapshot"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task}/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Наставник восстанавливает всё задание новой версией */
+    post: operations["restoreTaskVersion"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/tasks/{task}/document-history": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Все редакции файлов, включая редакции до отката */
+    get: operations["taskDocumentHistory"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/tasks/{task}": {
     parameters: {
       query?: never;
@@ -1559,6 +1627,7 @@ export interface components {
       kind:
         | "assigned"
         | "overdue"
+        | "restored"
         | "submitted"
         | "resubmitted"
         | "help"
@@ -2190,8 +2259,32 @@ export interface components {
       /** Format: date-time */
       created_at: string;
     };
+    TaskVersion: {
+      /** Format: int64 */
+      version: number;
+      /** Format: date-time */
+      recorded_at: string;
+      actor: string;
+      reason: string;
+      /** Format: int64 */
+      restored_from?: number;
+      accepted: number;
+      total: number;
+      documents: number;
+    };
+    TaskVersionSnapshot: components["schemas"]["TaskVersion"] & {
+      task: components["schemas"]["Task"];
+    };
+    DocumentHistory: {
+      items: components["schemas"]["Document"][];
+      active_ids: string[];
+    };
     /** @description Полная карточка только для назначенных участников. Поля status нет: берите сводку /tasks либо определяйте по текущему этапу/completed_at. */
     Task: {
+      /** Format: date-time */
+      restored_at?: string;
+      /** Format: int64 */
+      restored_from?: number;
       /** Format: date-time */
       due_at?: string;
       /** @description ID, выданный сервером. */
@@ -3347,6 +3440,122 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       500: components["responses"]["Internal"];
+    };
+  };
+  taskVersionHistory: {
+    parameters: {
+      query?: {
+        before?: number;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        task: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Метаданные сохранённых снимков; существующая история начинается с миграции */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskVersion"][];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  taskVersionSnapshot: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task: string;
+        revision: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Снимок с фильтрацией приватных данных по роли */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TaskVersionSnapshot"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+    };
+  };
+  restoreTaskVersion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          /** Format: int64 */
+          version: number;
+          /** Format: int64 */
+          source_version: number;
+          reason: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Новая текущая версия. Права участников и архив сохраняются; запущенные таймеры восстановлены на паузе. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Task"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      422: components["responses"]["Validation"];
+    };
+  };
+  taskDocumentHistory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Все файлы и ID текущих редакций */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DocumentHistory"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
     };
   };
   getTask: {

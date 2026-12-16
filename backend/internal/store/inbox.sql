@@ -28,6 +28,11 @@ BEGIN
  IF OLD.mentor<>NEW.mentor THEN
    DELETE FROM task_notifications WHERE task_id=NEW.id AND recipient=OLD.mentor;
  END IF;
+ IF nullif(current_setting('southern.restore_from',true),'') IS NOT NULL THEN
+   INSERT INTO task_notifications(recipient,task_id,stage_id,kind)
+   VALUES(NEW.trainee,NEW.id,coalesce((SELECT s->>'id' FROM jsonb_array_elements(NEW.body->'stages') s WHERE s->>'status'<>'accepted' LIMIT 1),NEW.body->'stages'->0->>'id'),'restored');
+   RETURN NEW;
+ END IF;
  FOR stage IN SELECT value FROM jsonb_array_elements(NEW.body->'stages') LOOP
    SELECT value INTO prior FROM jsonb_array_elements(OLD.body->'stages') WHERE value->>'id'=stage->>'id';
    event_kind := NULL;

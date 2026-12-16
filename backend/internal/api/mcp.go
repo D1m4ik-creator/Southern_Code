@@ -197,6 +197,7 @@ func (srv *server) connector() http.Handler {
 			return
 		}
 		ctx := context.WithValue(r.Context(), connectorKey{}, id)
+		ctx = workflow.WithAudit(ctx, id.actor.Login, "Изменение через GigaCowork")
 		handler.ServeHTTP(w, r.WithContext(ctx))
 	}))
 }
