@@ -22,6 +22,8 @@ RUN addgroup -S app && adduser -S app -G app
 COPY --from=builder --chown=app:app /app/.next/standalone ./
 COPY --from=builder --chown=app:app /app/.next/static ./.next/static
 COPY --from=builder --chown=app:app /app/public ./public
+COPY --chown=app:app scripts/healthcheck.mjs ./scripts/healthcheck.mjs
 USER app
 EXPOSE 3000
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=6 CMD ["node", "scripts/healthcheck.mjs"]
 CMD ["node", "server.js"]

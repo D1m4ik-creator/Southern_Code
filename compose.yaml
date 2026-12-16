@@ -59,5 +59,20 @@ services:
       interval: 5s
       timeout: 4s
       retries: 15
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://api:8080
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    init: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   pgdata:
