@@ -1,6 +1,7 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import { boundaries } from "./scripts/fsd-boundaries.mjs";
 
 export default defineConfig([
   ...nextVitals,
@@ -12,23 +13,9 @@ export default defineConfig([
     "playwright-report/**",
     "test-results/**",
   ]),
-  ...[
-    ["shared", ["entities", "features", "widgets", "views", "app"]],
-    ["entities", ["features", "widgets", "views", "app"]],
-    ["features", ["widgets", "views", "app"]],
-    ["widgets", ["views", "app"]],
-  ].map(([layer, forbidden]) => ({
-    files: [`src/${layer}/**/*.{ts,tsx}`],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: forbidden.map((name) => ({
-            group: [`@/${name}`, `@/${name}/**`],
-            message: "FSD: импортировать можно только нижележащие слои.",
-          })),
-        },
-      ],
-    },
-  })),
+  {
+    files: ["{app,src}/**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"],
+    plugins: { fsd: { rules: { boundaries } } },
+    rules: { "fsd/boundaries": "error" },
+  },
 ]);

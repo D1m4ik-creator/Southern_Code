@@ -24,9 +24,11 @@ import { StageEditor, type StageDraftBuffer } from "@/features/task-stage";
 import { StageReview } from "@/features/stage-review";
 import { useTaskActions } from "@/entities/task";
 import { AssistantChat } from "@/features/assistant-chat";
-import { ReviewTimer } from "@/features/review-workspace/timer";
-import { StageEvidence } from "@/features/review-workspace/evidence";
-import { SubmissionComparison } from "@/features/review-workspace/comparison";
+import {
+  ReviewTimer,
+  StageEvidence,
+  SubmissionComparison,
+} from "@/features/review-workspace";
 import { TaskDeadline } from "@/features/task-deadline";
 import { TaskDocuments } from "@/features/task-documents";
 import { TaskHistory } from "@/features/task-history";
