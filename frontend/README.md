@@ -2,9 +2,29 @@
 
 Next.js App Router, React, TypeScript, FSD, TanStack Query, React Hook Form, Zod, Tailwind CSS и Radix/shadcn-совместимые компоненты. Светлая мятная и нейтральная графитовая темы повторяют согласованный макет. Шрифт Inter поставляется локально вместе с приложением.
 
-## Локальный запуск
+## Запуск всего проекта в Docker
 
-Нужны Node.js 22.13+ (рекомендуется 24 LTS) и уже запущенный Go API (его запуск описан в корневом README). Фронтенд не запускает и не изменяет backend.
+Из корня репозитория:
+
+```powershell
+.\scripts\init.ps1
+docker compose up -d --build --wait
+```
+
+Открыть <http://127.0.0.1:3000/login>. Compose запускает `frontend`, `api` и `db`; локальный Node.js не требуется. Порт интерфейса задаётся `FRONTEND_PORT` в корневом `.env` (по умолчанию 3000). При смене порта добавьте соответствующий origin в `FRONTEND_ORIGINS`.
+
+Остановка: `docker compose down` из корня. Задания и пользователи хранятся в постоянном томе PostgreSQL.
+
+## Локальная разработка
+
+Для изменения интерфейса с горячей перезагрузкой нужны Node.js 22.13+ и Go API. Остановите контейнер фронта, чтобы освободить порт 3000, и запустите только инфраструктуру из корня:
+
+```powershell
+docker compose stop frontend
+docker compose up -d --build --wait db api
+```
+
+Затем запустите Next.js локально:
 
 ```powershell
 cd frontend
@@ -107,7 +127,7 @@ npm start
 docker build --build-arg BACKEND_URL=http://api:8080 -t southern-code-frontend .
 ```
 
-Имя API и общую Docker-сеть задаёт существующее окружение развёртывания. Корневые compose-файлы и backend этот frontend не меняет.
+Корневой `compose.yaml` уже подключает образ к API по имени `api` и ждёт готовности API перед запуском. Dockerfile добавляет healthcheck, проверяющий Next.js и проксирование `/healthz`. `BACKEND_URL` в Compose задаётся как аргумент сборки, поэтому содержимое `frontend/.env.local` в образ не попадает. Для возврата из локальной разработки в контейнер остановите `npm run dev` сочетанием Ctrl+C и выполните общую команду запуска.
 
 ## Экран входа
 
