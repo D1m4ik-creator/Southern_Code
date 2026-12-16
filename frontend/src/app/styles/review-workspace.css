@@ -413,3 +413,59 @@
     width: 100%;
   }
 }
+
+.restore-confirmation {
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+.restore-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+.restore-checkbox input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  accent-color: var(--accent);
+  margin-top: 3px;
+}
+.task-snapshot summary {
+  cursor: pointer;
+}
+.task-snapshot .finding > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.task-snapshot .result-field p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.document-history-toolbar {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.document-history-toolbar .select-trigger {
+  width: auto;
+  min-width: 180px;
+}
+@media (max-width: 600px) {
+  .document-history-toolbar .select-trigger {
+    width: 100%;
+  }
+  .restore-confirmation .button {
+    width: 100%;
+  }
+}
+
+.task-page-header {
+  flex-wrap: wrap;
+  row-gap: 14px;
+}
+.task-page-header > div {
+  max-width: 100%;
+  min-width: 0;
+}

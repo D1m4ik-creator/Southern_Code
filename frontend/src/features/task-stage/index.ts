@@ -1,1 +1,1 @@
-export { StageEditor } from "./ui/editor";
+export { StageEditor, type StageDraftBuffer } from "./ui/editor";

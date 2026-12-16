@@ -22,7 +22,21 @@ import { useTaskActions } from "@/entities/task";
 import CallChip from "@/shared/ui/react-bits/CallChip";
 
 type Values = { values: string[] };
-export function StageEditor({ task, stage }: { task: Task; stage: Stage }) {
+export type StageDraftBuffer = {
+  stageId: string;
+  restoredAt?: string;
+  dirty: boolean;
+  fields: { label: string; value: string }[];
+};
+export function StageEditor({
+  task,
+  stage,
+  onDraftBuffer,
+}: {
+  task: Task;
+  stage: Stage;
+  onDraftBuffer?: (buffer: StageDraftBuffer) => void;
+}) {
   const actions = useTaskActions(task.id);
   const [attachments, setAttachments] = useState<string[]>(
     stage.draft?.attachments ?? [],
@@ -49,11 +63,15 @@ export function StageEditor({ task, stage }: { task: Task; stage: Stage }) {
     [helpText, setHelpText] = useState(stage.help ?? "");
   const saveAction = useRef(actions.save);
   const stageRef = useRef(stage);
+  const bufferCallback = useRef(onDraftBuffer);
+  const restoreMarker = useRef(task.restored_at);
   const [savedSignature, setSavedSignature] = useState(snapshot);
   useEffect(() => {
     saveAction.current = actions.save;
     stageRef.current = stage;
-  }, [actions.save, stage]);
+    bufferCallback.current = onDraftBuffer;
+    restoreMarker.current = task.restored_at;
+  }, [actions.save, stage, onDraftBuffer, task.restored_at]);
   const blocked = useRef(false);
   const flush = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
@@ -75,6 +93,15 @@ export function StageEditor({ task, stage }: { task: Task; stage: Stage }) {
       .current(stageRef.current.id, fields, current.attachments)
       .then(() => {
         saved.current = signature;
+        bufferCallback.current?.({
+          stageId: stageRef.current.id,
+          restoredAt: restoreMarker.current,
+          dirty: latest.current !== signature,
+          fields: stageRef.current.fields.map((field, index) => ({
+            label: field.label,
+            value: current.values[index] ?? "",
+          })),
+        });
         setSavedSignature(signature);
         setSaveState(latest.current === signature ? "saved" : "dirty");
         setError(undefined);
@@ -207,6 +234,57 @@ export function StageEditor({ task, stage }: { task: Task; stage: Stage }) {
       setBusy(false);
     }
   }
+  useEffect(() => {
+    onDraftBuffer?.({
+      stageId: stage.id,
+      restoredAt: task.restored_at,
+      dirty: snapshot !== savedSignature,
+      fields: stage.fields.map((field, index) => ({
+        label: field.label,
+        value: values[index] ?? "",
+      })),
+    });
+  }, [
+    onDraftBuffer,
+    snapshot,
+    savedSignature,
+    stage.id,
+    stage.fields,
+    task.restored_at,
+    values,
+  ]);
+  const lastRestore = useRef(task.restored_at);
+  useEffect(() => {
+    if (lastRestore.current === task.restored_at) return;
+    lastRestore.current = task.restored_at;
+    if (saved.current !== latest.current || inFlight.current) {
+      if (timer.current) clearTimeout(timer.current);
+      blocked.current = true;
+      setConflict(true);
+      setError(
+        new ApiError(
+          409,
+          "version_conflict",
+          "Наставник восстановил предыдущую версию задания. Ваш несохранённый текст остался в форме.",
+        ),
+      );
+      return;
+    }
+    const restoredValues = stage.fields.map(
+      (field) => stage.draft?.fields[field.id] ?? "",
+    );
+    const restoredAttachments = stage.draft?.attachments ?? [];
+    const signature = JSON.stringify({
+      values: restoredValues,
+      attachments: restoredAttachments,
+    });
+    saved.current = signature;
+    latest.current = signature;
+    setSavedSignature(signature);
+    form.reset({ values: restoredValues });
+    setAttachments(restoredAttachments);
+    setSaveState("saved");
+  }, [task.restored_at, stage, form]);
   const checked =
     stage.check && savedSignature === snapshot && saveState === "saved";
   async function send() {

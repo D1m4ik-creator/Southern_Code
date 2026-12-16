@@ -55,7 +55,20 @@ export function useTaskActions(taskId: string) {
               `/tasks/${encodeURIComponent(taskId)}${path}`,
               init,
             );
+            const newest = client.getQueryData<Task>(taskKey(taskId));
+            if (newest && newest.version > result.version)
+              throw new ApiError(
+                409,
+                "version_conflict",
+                "Задание изменено во время сохранения. Ваш текст остался в форме.",
+              );
             client.setQueryData(taskKey(taskId), result);
+            void client.invalidateQueries({
+              queryKey: ["task-history", taskId],
+            });
+            void client.invalidateQueries({
+              queryKey: ["document-history", taskId],
+            });
             void client.invalidateQueries({
               queryKey: ["review-workspace", taskId],
             });
@@ -108,6 +121,8 @@ export function useTaskActions(taskId: string) {
       fields: Record<string, string>,
       attachments: string[],
     ) => mutate(`${stagePath(stage)}/draft`, "PUT", { fields, attachments }),
+    restore: (source_version: number, reason: string) =>
+      mutate("/restore", "POST", { source_version, reason }),
     deadline: (due_at: string | null) =>
       mutate("/deadline", "PATCH", { due_at }),
     hint: (stage: string, field: string) =>

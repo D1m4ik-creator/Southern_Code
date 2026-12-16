@@ -7,7 +7,7 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { request, errorMessage } from "@/shared/api/client";
-import { Modal } from "@/shared/ui";
+import { Button, Modal } from "@/shared/ui";
 import {
   LocatedImage,
   LocatedPDF,
@@ -107,5 +107,45 @@ export function DocumentButton({
         )}
       </Modal>
     </>
+  );
+}
+
+export function DocumentDownload({
+  path,
+  name,
+}: {
+  path: string;
+  name: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  async function download() {
+    setBusy(true);
+    try {
+      const response = await request(path);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      busy={busy}
+      onClick={() => void download()}
+      aria-label={`Скачать ${name}`}
+    >
+      <Download size={15} />
+      Скачать
+    </Button>
   );
 }

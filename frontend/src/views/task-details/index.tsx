@@ -1,7 +1,7 @@
 "use client";
 import { NavigationLink as Link } from "@/shared/ui/navigation-link";
 import { runNavigationGuards } from "@/shared/lib/navigation-guards";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Check,
@@ -20,7 +20,7 @@ import {
   useTask,
 } from "@/entities/task";
 import { useSession } from "@/entities/user";
-import { StageEditor } from "@/features/task-stage";
+import { StageEditor, type StageDraftBuffer } from "@/features/task-stage";
 import { StageReview } from "@/features/stage-review";
 import { useTaskActions } from "@/entities/task";
 import { AssistantChat } from "@/features/assistant-chat";
@@ -29,6 +29,7 @@ import { StageEvidence } from "@/features/review-workspace/evidence";
 import { SubmissionComparison } from "@/features/review-workspace/comparison";
 import { TaskDeadline } from "@/features/task-deadline";
 import { TaskDocuments } from "@/features/task-documents";
+import { TaskHistory } from "@/features/task-history";
 import { TaskReport } from "@/features/task-report";
 import { api, errorMessage } from "@/shared/api/client";
 import type { Schema, Stage, Task } from "@/shared/api/types";
@@ -152,6 +153,18 @@ export function TaskDetailsView({
   initialStage?: string;
   initialSubmission?: string;
 }) {
+  const [draftBuffers, setDraftBuffers] = useState<
+    Record<string, StageDraftBuffer>
+  >({});
+  const rememberDraft = useCallback(
+    (incoming: StageDraftBuffer) =>
+      setDraftBuffers((old) =>
+        JSON.stringify(old[incoming.stageId]) === JSON.stringify(incoming)
+          ? old
+          : { ...old, [incoming.stageId]: incoming },
+      ),
+    [],
+  );
   const session = useSession();
   const query = useTask(id, session.data?.role === "mentor");
   const [selected, setSelected] = useState<string | undefined>(initialStage),
@@ -186,6 +199,17 @@ export function TaskDetailsView({
     stage.id === task.stages[0]?.id &&
     (editable(stage) || inReview);
   const docs = task.documents;
+  const recoveredDrafts =
+    !mentor && task.restored_at
+      ? Object.values(draftBuffers).filter(
+          (buffer) =>
+            buffer.dirty &&
+            buffer.restoredAt !== task.restored_at &&
+            !task.stages.some(
+              (item) => item.id === buffer.stageId && editable(item),
+            ),
+        )
+      : [];
   async function changeSection(change: () => void) {
     try {
       await runNavigationGuards();
@@ -213,6 +237,7 @@ export function TaskDetailsView({
           </Badge>
           <TaskDeadline task={task} mentor={mentor} />
           <TaskReport task={task} />
+          <TaskHistory task={task} mentor={mentor} />
           <Button
             variant="secondary"
             className="chat-toggle"
@@ -235,6 +260,20 @@ export function TaskDetailsView({
           </div>
         </div>
       )}
+      {recoveredDrafts.map((buffer) => (
+        <Card className="stack" role="status" key={buffer.stageId}>
+          <h2>Несохранённый текст до восстановления</h2>
+          <p className="muted">
+            Наставник восстановил версию, в которой этот этап закрыт. Скопируйте
+            свой текст, если он ещё понадобится.
+          </p>
+          {buffer.fields.map((field, index) => (
+            <Field key={index} label={field.label}>
+              <Textarea readOnly value={field.value} rows={3} />
+            </Field>
+          ))}
+        </Card>
+      ))}
       <div className="workspace-grid">
         <aside className="stage-sidebar card">
           <h2>Этапы задания</h2>
@@ -352,6 +391,7 @@ export function TaskDetailsView({
                     key={`${task.id}:${stage.id}`}
                     task={task}
                     stage={stage}
+                    onDraftBuffer={rememberDraft}
                   />
                 ) : (
                   <>

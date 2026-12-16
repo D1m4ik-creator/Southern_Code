@@ -7,7 +7,12 @@ export { useTaskActions } from "./actions";
 export function useTask(id: string, watch = false) {
   return useQuery({
     queryKey: taskKey(id),
-    queryFn: () => api<Task>(`/tasks/${encodeURIComponent(id)}`),
+    queryFn: ({ signal }) =>
+      api<Task>(`/tasks/${encodeURIComponent(id)}`, { signal }),
+    structuralSharing: (old, incoming) =>
+      old && (old as Task).version > (incoming as Task).version
+        ? old
+        : incoming,
     refetchOnWindowFocus: false,
     refetchInterval: (query) =>
       watch ||

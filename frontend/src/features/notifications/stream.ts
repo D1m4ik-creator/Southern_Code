@@ -1,6 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { taskKey } from "@/entities/task";
 import { api } from "@/shared/api/client";
 
 export function useNotificationStream(lastID?: number) {
@@ -37,6 +38,8 @@ export function useNotificationStream(lastID?: number) {
           if (!Number.isSafeInteger(item.id) || item.id <= cursor) return;
           cursor = item.id;
           delay = 2000;
+          if (item.kind === "restored" && typeof item.task_id === "string")
+            void client.invalidateQueries({ queryKey: taskKey(item.task_id) });
           void client.invalidateQueries({ queryKey: ["notifications"] });
           void client.invalidateQueries({ queryKey: ["review-queue"] });
         } catch {

@@ -249,6 +249,16 @@ export async function mockApi(
     )
       return respond(route, []);
     if (path === `/tasks/${id}`) return respond(route, task);
+    if (path === `/tasks/${id}/document-history`)
+      return respond(route, {
+        items: task.documents,
+        active_ids: task.documents
+          .filter(
+            (document) =>
+              !task.documents.some((next) => next.supersedes === document.id),
+          )
+          .map((document) => document.id),
+      });
     if (path === `/tasks/${id}/files` && method === "POST") {
       const multipart = req.postDataBuffer()?.toString("utf8") ?? "";
       const version = Number(

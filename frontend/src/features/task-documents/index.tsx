@@ -18,7 +18,8 @@ import {
   Modal,
   Spinner,
 } from "@/shared/ui";
-import { DocumentButton } from "@/shared/ui/document-button";
+import { Select } from "@/shared/ui/select";
+import { DocumentButton, DocumentDownload } from "@/shared/ui/document-button";
 
 type Document = Schema<"Document">;
 type Location = {
@@ -147,9 +148,11 @@ function DrawingSearch({ task, document }: { task: Task; document: Document }) {
 function RevisionHistory({
   task,
   document,
+  active,
 }: {
   task: Task;
   document: Document;
+  active: string[];
 }) {
   const [open, setOpen] = useState(false);
   const history = useQuery({
@@ -181,16 +184,25 @@ function RevisionHistory({
           />
         ) : (
           <div className="stack">
-            {history.data.items.map((item, index) => (
+            {[...history.data.items].reverse().map((item) => (
               <article className="finding" key={item.id}>
                 <strong>{item.revision || "Исходная редакция"}</strong>
                 <small className="muted">
                   {item.author} · {formatDate(item.created_at, true)}
-                  {index === history.data.items.length - 1
-                    ? " · Последняя редакция"
-                    : ""}
+                  {active.includes(item.id)
+                    ? " · Текущая редакция"
+                    : " · Архивная редакция"}
                 </small>
-                <DocumentButton path={filePath(task, item)} name={item.name} />
+                <div className="document-actions">
+                  <DocumentButton
+                    path={filePath(task, item)}
+                    name={item.name}
+                  />
+                  <DocumentDownload
+                    path={filePath(task, item)}
+                    name={item.name}
+                  />
+                </div>
                 <small className="muted document-hash">
                   SHA256: {item.sha256}
                 </small>
@@ -211,9 +223,17 @@ export function TaskDocuments({ task }: { task: Task }) {
     [revision, setRevision] = useState(""),
     [file, setFile] = useState<File>(),
     [error, setError] = useState("");
+  const [view, setView] = useState("latest");
+  const archive = useQuery({
+    queryKey: ["document-history", task.id, task.version],
+    queryFn: ({ signal }) =>
+      api<Schema<"DocumentHistory">>(`/tasks/${task.id}/document-history`, {
+        signal,
+      }),
+  });
+  const all = archive.data?.items ?? task.documents;
   const current = currentStage(task);
-  const canUpload =
-    !!current && !task.completed_at && task.documents.length < 48;
+  const canUpload = !!current && !task.completed_at && all.length < 48;
   const canAdd =
     canUpload &&
     user?.role === "mentor" &&
@@ -223,6 +243,12 @@ export function TaskDocuments({ task }: { task: Task }) {
     (document) =>
       !task.documents.some((next) => next.supersedes === document.id),
   );
+  const active =
+    archive.data?.active_ids ?? last.map((document) => document.id);
+  const visible =
+    view === "all"
+      ? [...all].reverse()
+      : all.filter((document) => active.includes(document.id));
   function begin(document?: Document) {
     setReplaces(document);
     setRevision("");
@@ -276,14 +302,36 @@ export function TaskDocuments({ task }: { task: Task }) {
   }
   return (
     <section className="stack task-documents">
-      <h3>Загруженные документы</h3>
-      {!last.length && (
+      <div className="row-between document-history-toolbar">
+        <h3>Загруженные документы · {all.length}</h3>
+        <Select
+          label="Редакции документов"
+          value={view}
+          onValueChange={setView}
+          options={[
+            { value: "latest", label: "Текущие редакции" },
+            { value: "all", label: "Все редакции" },
+          ]}
+        />
+      </div>
+      <p className="muted small">
+        Для обновления файла используйте «Новая редакция». Предыдущие файлы
+        сохраняются, включая файлы из состояний до отката задания.
+      </p>
+      {archive.isError && (
+        <ErrorState
+          error={archive.error}
+          retry={() => void archive.refetch()}
+        />
+      )}
+      {!all.length && (
         <p className="muted">Дополнительных документов пока нет.</p>
       )}
-      {last.map((document) => {
+      {visible.map((document) => {
         const own = document.author === user?.login;
         const canRevise =
           canUpload &&
+          active.includes(document.id) &&
           own &&
           (document.stage_id
             ? current?.id === document.stage_id && editable(current)
@@ -300,14 +348,26 @@ export function TaskDocuments({ task }: { task: Task }) {
                 {document.stage_id ? "Результат этапа" : "Исходный документ"} ·{" "}
                 {document.author}
               </small>
-              <Badge>{document.revision || "Исходная редакция"}</Badge>
+              <Badge tone={active.includes(document.id) ? "green" : "neutral"}>
+                {document.revision || "Исходная редакция"} ·{" "}
+                {active.includes(document.id) ? "Текущая" : "Архивная"}
+              </Badge>
             </div>
             <div className="document-actions">
-              <RevisionHistory task={task} document={document} />
+              <RevisionHistory
+                task={task}
+                document={document}
+                active={active}
+              />
+              <DocumentDownload
+                path={filePath(task, document)}
+                name={document.name}
+              />
               {(document.content_type === "application/pdf" ||
-                document.content_type.startsWith("image/")) && (
-                <DrawingSearch task={task} document={document} />
-              )}
+                document.content_type.startsWith("image/")) &&
+                task.documents.some(
+                  (current) => current.id === document.id,
+                ) && <DrawingSearch task={task} document={document} />}
               {canRevise && (
                 <Button variant="secondary" onClick={() => begin(document)}>
                   <FilePlus2 size={15} />

@@ -9,12 +9,14 @@ import { Button, EmptyState, ErrorState, Modal, Spinner } from "@/shared/ui";
 import { NavigationLink as Link } from "@/shared/ui/navigation-link";
 import { formatDate } from "@/shared/lib/utils";
 
+import { taskKey } from "@/entities/task";
 import { useNotificationStream } from "./stream";
 
 type Notification = Schema<"TaskNotification">;
 const labels = {
   assigned: "Назначено задание",
   overdue: "Срок задания истёк",
+  restored: "Задание восстановлено",
   submitted: "Работа сдана",
   resubmitted: "Повторная сдача",
   help: "Запрос помощи",
@@ -60,6 +62,13 @@ export function Notifications() {
         if (!cursor || cursor === before) break;
         before = cursor;
       }
+      for (const item of incoming)
+        if (
+          item.kind === "restored" &&
+          !previous.some((old) => old.id === item.id)
+        ) {
+          void client.invalidateQueries({ queryKey: taskKey(item.task_id) });
+        }
       return incoming;
     },
   });
