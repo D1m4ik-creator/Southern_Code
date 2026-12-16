@@ -33,9 +33,16 @@ for (const postFirst of [true, false])
           },
         });
       }
-      const after = Number(
-        new URL(route.request().url()).searchParams.get("after") ?? 0,
-      );
+      const params = new URL(route.request().url()).searchParams;
+      const after = Number(params.get("after") ?? 0);
+      // Match the real API: an omitted cursor is valid, an explicit zero is not.
+      if (params.has("after") && (!Number.isInteger(after) || after < 1))
+        return route.fulfill({
+          status: 422,
+          json: {
+            error: { code: "validation", message: "проверьте параметр after" },
+          },
+        });
       cursors.push(after);
       if (after === 250 && hold) {
         if (postFirst) await gate;
@@ -300,4 +307,34 @@ test("reading an older loaded notification in another tab updates its indicator"
   await expect(
     page.getByRole("button", { name: "Уведомления", exact: true }),
   ).toBeVisible();
+});
+
+test("empty conversation omits the cursor on initial and repeated requests", async ({
+  page,
+}) => {
+  await mockApi(page);
+  const cursors: (string | null)[] = [];
+  await page.route("**/api/v1/messages/mentor**", (route) => {
+    const after = new URL(route.request().url()).searchParams.get("after");
+    cursors.push(after);
+    if (after !== null && Number(after) < 1)
+      return route.fulfill({
+        status: 422,
+        json: {
+          error: { code: "validation", message: "проверьте параметр after" },
+        },
+      });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/messages");
+  await expect(
+    page.getByText("Начните разговор", { exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(() => cursors.length, { timeout: 10000 })
+    .toBeGreaterThanOrEqual(2);
+  expect(cursors.every((cursor) => cursor === null)).toBe(true);
+  await expect(
+    page.getByText("Не удалось загрузить данные", { exact: true }),
+  ).toHaveCount(0);
 });

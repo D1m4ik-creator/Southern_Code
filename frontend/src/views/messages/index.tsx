@@ -31,7 +31,7 @@ function Conversation({ login, name }: { login: string; name: string }) {
       const incoming: Schema<"Messages"> = [];
       while (true) {
         const batch = await api<Schema<"Messages">>(
-          `/messages/${encodeURIComponent(login)}?limit=100&after=${after}`,
+          `/messages/${encodeURIComponent(login)}?limit=100${after > 0 ? `&after=${after}` : ""}`,
           { signal },
         );
         incoming.push(...batch);
